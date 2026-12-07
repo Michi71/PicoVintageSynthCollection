@@ -40,7 +40,7 @@ tooling that produced them.
 | FXM, alternating loops, tone delay, resonance mode | works, calibrated |
 | Poly / Solo, portamento, legato | works, calibrated |
 | Chorus (both types) and the two delay types | works, calibrated |
-| Reverb | matched, not reproduced: the type, time and level laws are measured, the topology is a Schroeder network of my own. Tails on material that decays run ~13 dB low |
+| Reverb | matched, not reproduced: level and decay per type and time are fitted to Nuked-SC55 (within 1.4 dB on patches outside the fit), the topology is a Schroeder network of my own. See `tools/jv_extract/README.md`, "The reverb, measured on Nuked-SC55" |
 | Firmware adapter, panel UI, MIDI, persistence | works on hardware |
 
 Open, and documented as such: per-patch velocity steepness still scatters about
@@ -202,9 +202,11 @@ patch and tone field layout comes from `Source/dataStructures.h` in
 and that project's emulator — itself derived from [NukeYKT's
 Nuked-SC55](https://github.com/nukeykt/Nuked-SC55) — is the reference every
 calibration here was measured against: the sweeps in `tools/jv_extract/` drive
-it and read the answers back off it. The identification of the effect chip, and
-with it the reason its reverb could not be measured, comes from the same
-author's [giulioz/roland-dsps](https://github.com/giulioz/roland-dsps).
+it and read the answers back off it. The reverb and delay levels and decay
+times are the exception: they are measured on current Nuked-SC55 itself, whose
+effect section the older harness did not reach. The identification of the
+effect chip comes from the same author's
+[giulioz/roland-dsps](https://github.com/giulioz/roland-dsps).
 
 ## Licence
 

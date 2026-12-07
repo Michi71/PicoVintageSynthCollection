@@ -585,28 +585,44 @@ static inline float jv_tvf_velocity_scale(int sens, float vel) {
 #define JV_DELAY_FEEDBACK(fb)  ((float)(fb) / 128.0f - 1.0f / 64.0f)
 #define JV_DELAY_MAX_MS        492.0f
 // The delay types pass the signal through, so their full-scale level is much
-// higher than the reverb network's: fitted at 0.47 against the reference.
-#define JV_DELAY_LEVEL_GAIN    0.609f
+// higher than the reverb network's. Fitted on Nuked-SC55 the same way as the
+// reverb (output energy over the dry note, feedback 0, times 16 and 64, the six
+// patches jv_reverb_cal.py defaults to): DELAY and PAN-DLY need DIFFERENT
+// gains. The single 0.609 they used to share left DELAY 1.8 dB and PAN-DLY
+// 8.6 dB quiet. Per patch the residual still spreads by up to 2 dB either
+// way, for a reason not found -- the engine already sums the send to mono, as the chip
+// appears to.
+#define JV_DELAY_LEVEL_GAIN    0.746f
+#define JV_PANDLY_LEVEL_GAIN   1.630f
 
-// RT60 in milliseconds for the six reverb algorithms, at reverb time 0, 32, 64,
-// 96 and 127. Measured by fitting a line to the log decay of the tail between
-// -5 and -45 dB. The shapes differ enough that a single law does not fit: the
-// room types are close to linear in the parameter while STAGE2 and the halls
-// climb steeply at the top, so these are tables and the engine interpolates.
-static const float JV_REVERB_TIME_MS[6][5] = {
-    {  276.0f,  416.0f,  614.0f,  840.0f, 1124.0f },   // ROOM1
-    {  158.0f,  396.0f,  604.0f,  890.0f, 1304.0f },   // ROOM2
-    {  237.0f,  429.0f,  652.0f,  918.0f, 1364.0f },   // STAGE1
-    {  318.0f,  836.0f, 1354.0f, 2424.0f, 5420.0f },   // STAGE2
-    {  524.0f,  800.0f, 1196.0f, 1912.0f, 3583.0f },   // HALL1
-    {  404.0f,  761.0f, 1296.0f, 2294.0f, 6572.0f },   // HALL2
+// RT60 in milliseconds for the six reverb algorithms, at the reverb times in
+// JV_REVERB_TIME_POINTS (every 16 steps) -- the TARGET handed to the comb network, which is not quite the
+// decay it then produces. MEASURED against Nuked-SC55, whose GP-chip effect
+// section does recirculate (see README.md, "The reverb, measured on
+// Nuked-SC55"), by tools/jv_extract/jv_reverb_cal.py: the reverb's own output
+// (level 127 minus level 0, both renderers being deterministic), Schroeder
+// backward integral, T20. Rows are scaled until the engine's MEASURED decay
+// matches the emulator's. The shapes differ enough that a single law does not
+// fit -- the room types are close to linear in the parameter while STAGE2 and
+// the halls climb steeply at the top -- so these are tables and the engine
+// interpolates.
+#define JV_REVERB_TIME_NPOINTS 9
+static const uint8_t JV_REVERB_TIME_POINTS[JV_REVERB_TIME_NPOINTS] = {
+    0, 16, 32, 48, 64, 80, 96, 112, 127 };
+static const float JV_REVERB_TIME_MS[6][JV_REVERB_TIME_NPOINTS] = {
+    {   308.3f,   302.2f,   319.2f,   397.2f,   571.9f,   707.5f,   888.9f,  1027.6f,  1130.2f },   // ROOM1
+    {   277.8f,   293.4f,   358.8f,   502.9f,   661.2f,   788.3f,   953.4f,  1107.4f,  1357.6f },   // ROOM2
+    {   329.6f,   349.0f,   496.6f,   680.1f,   811.6f,   990.1f,  1076.5f,  1196.8f,  1350.6f },   // STAGE1
+    {   508.2f,   578.7f,  1035.7f,  1220.9f,  1483.1f,  1829.4f,  2630.2f,  3755.0f,  6222.3f },   // STAGE2
+    {   837.0f,   810.4f,   867.9f,  1048.4f,  1245.6f,  1585.6f,  2056.0f,  2762.1f,  3875.5f },   // HALL1
+    {   666.1f,   669.8f,   853.9f,  1087.0f,  1395.1f,  1741.6f,  2531.8f,  3893.0f,  7673.4f },   // HALL2
 };
-static const uint8_t JV_REVERB_TIME_POINTS[5] = { 0, 32, 64, 96, 127 };
+
 static inline float jv_reverb_rt60_ms(int type, int time) {
     if (type < 0) type = 0; else if (type > 5) type = 5;
     if (time <= 0) return JV_REVERB_TIME_MS[type][0];
-    if (time >= 127) return JV_REVERB_TIME_MS[type][4];
-    for (int i = 0; i < 4; i++) {
+    if (time >= 127) return JV_REVERB_TIME_MS[type][JV_REVERB_TIME_NPOINTS - 1];
+    for (int i = 0; i < JV_REVERB_TIME_NPOINTS - 1; i++) {
         const int a = JV_REVERB_TIME_POINTS[i], b = JV_REVERB_TIME_POINTS[i + 1];
         if (time <= b) {
             const float f = (float)(time - a) / (float)(b - a);
@@ -614,44 +630,48 @@ static inline float jv_reverb_rt60_ms(int type, int time) {
                    (JV_REVERB_TIME_MS[type][i + 1] - JV_REVERB_TIME_MS[type][i]) * f;
         }
     }
-    return JV_REVERB_TIME_MS[type][4];
+    return JV_REVERB_TIME_MS[type][JV_REVERB_TIME_NPOINTS - 1];
 }
 // The algorithm itself is NOT reverse engineered -- what is measured is the
 // decay, the stereo decorrelation and the output level. The engine runs a
 // Schroeder network sized to hit the measured RT60; it is not the chip's
 // topology, and the early-reflection pattern will differ.
-// Output gain per type, at reverb time 0 / 64 / 127. A single constant does not
-// work: a Schroeder comb bank gets louder with decay time roughly as
-// sqrt(sum 1/(1-g^2)), which is about 14 dB across the range, while the
-// reference's tail level rises only 2 to 8 dB depending on type. Fitting one
-// number left the room types 6 to 15 dB loud at short decay times, which is
-// audible as a tail that hangs on far too long -- on A04 the engine sat 5.7 dB
-// above the reference 300 ms after note-off.
+// Output gain per type, at the same time points as JV_REVERB_TIME_MS. A
+// single constant does not work: a Schroeder comb bank gets louder with decay
+// time roughly as sqrt(sum 1/(1-g^2)), about 14 dB across the range, while the
+// chip's reverb energy -- measured on Nuked-SC55 as the total energy of the
+// reverb's own output against the dry note -- rises only 1 to 3 dB from time 0
+// to 127, and STAGE2 and the halls sit 3 to 5 dB under the rooms.
 //
-// So this is a fitted table, not a measured law: it is the correction that
-// makes the engine's tail level match the reference's, and it exists because
-// the topology underneath is not the chip's. Interpolated on the same three
-// time points it was fitted at.
-static const float JV_REVERB_LEVEL[6][3] = {
-    { 1.0692f, 0.5345f, 0.3664f },   // ROOM1
-    { 1.5784f, 0.5614f, 0.4208f },   // ROOM2
-    { 1.4834f, 0.6126f, 0.3914f },   // STAGE1
-    { 1.3828f, 0.3573f, 0.1507f },   // STAGE2
-    { 0.8936f, 0.4178f, 0.2055f },   // HALL1
-    { 1.0594f, 0.3642f, 0.1377f },   // HALL2
+// So this is a fitted table, not a measured law: the correction that makes the
+// engine's reverb energy match the chip's, and it exists because the topology
+// underneath is not the chip's. jv_reverb_cal.py produces and checks it.
+//
+// The table it replaces was fitted to a reference whose reverb did not
+// recirculate, and had the engine 3 to 4 dB too loud at the shortest times and
+// up to 10.5 dB too quiet at the longest -- the "about 13 dB low" tail that
+// README.md used to record as unexplained.
+static const float JV_REVERB_LEVEL[6][JV_REVERB_TIME_NPOINTS] = {
+    { 1.4619f, 1.4770f, 1.4711f, 1.4156f, 1.3083f, 1.2470f, 1.1867f, 1.1648f, 1.1578f },   // ROOM1
+    { 1.0684f, 1.0533f, 1.0102f, 0.9358f, 0.8770f, 0.8476f, 0.8202f, 0.8051f, 0.7920f },   // ROOM2
+    { 1.0296f, 1.0222f, 0.9505f, 0.8842f, 0.8581f, 0.8320f, 0.8340f, 0.8464f, 0.8638f },   // STAGE1
+    { 0.6756f, 0.6531f, 0.5521f, 0.5311f, 0.5109f, 0.4931f, 0.4584f, 0.4308f, 0.3918f },   // STAGE2
+    { 0.6557f, 0.6678f, 0.6663f, 0.6431f, 0.6276f, 0.6034f, 0.5893f, 0.5734f, 0.5656f },   // HALL1
+    { 0.7901f, 0.7912f, 0.7381f, 0.6907f, 0.6443f, 0.6096f, 0.5513f, 0.4950f, 0.4099f },   // HALL2
 };
 static inline float jv_reverb_level(int type, int time) {
     if (type < 0) type = 0; else if (type > 5) type = 5;
     if (time <= 0)   return JV_REVERB_LEVEL[type][0];
-    if (time >= 127) return JV_REVERB_LEVEL[type][2];
-    if (time <= 64) {
-        const float f = (float)time / 64.0f;
-        return JV_REVERB_LEVEL[type][0] +
-               (JV_REVERB_LEVEL[type][1] - JV_REVERB_LEVEL[type][0]) * f;
+    if (time >= 127) return JV_REVERB_LEVEL[type][JV_REVERB_TIME_NPOINTS - 1];
+    for (int i = 0; i < JV_REVERB_TIME_NPOINTS - 1; i++) {
+        const int a = JV_REVERB_TIME_POINTS[i], b = JV_REVERB_TIME_POINTS[i + 1];
+        if (time <= b) {
+            const float f = (float)(time - a) / (float)(b - a);
+            return JV_REVERB_LEVEL[type][i] +
+                   (JV_REVERB_LEVEL[type][i + 1] - JV_REVERB_LEVEL[type][i]) * f;
+        }
     }
-    const float f = (float)(time - 64) / 63.0f;
-    return JV_REVERB_LEVEL[type][1] +
-           (JV_REVERB_LEVEL[type][2] - JV_REVERB_LEVEL[type][1]) * f;
+    return JV_REVERB_LEVEL[type][JV_REVERB_TIME_NPOINTS - 1];
 }
 
 // -------------------------------------------------- key assign / portamento

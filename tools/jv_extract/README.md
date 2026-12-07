@@ -59,8 +59,11 @@ A patch is 12 B name + 14 B common + 4 x 84 B tone. See `jv_tone_map.h`.
 | `jv_probe.cpp` | differential probe harness. Reads probe specs on stdin, renders each on the reference emulator, writes one CSV feature row per probe. |
 | `jv_analyze.py` | `effects` / `curves` / `shape` views over that CSV. |
 | `jv_tone_map.h` | the patch/tone layout, with each field marked VERIFIED or UNVERIFIED. |
-| `jv_fx_taps.cpp` | address trace of the effect chip's delay memory. Run it through `build_fx_taps.sh`; see "The reverb, and where it stops". |
+| `jv_fx_taps.cpp` | address trace of the effect chip's delay memory. Run it through `build_fx_taps.sh`; see "The reverb's tap geometry, and a wrong turn". |
 | `build_fx_taps.sh` | generates a hooked copy of the emulator's `pcm.cpp` into a scratch directory, builds the trace against it, runs it. |
+| `build_nuked_hl.sh` | builds an offline JV-880 renderer from a local Nuked-SC55 checkout: a generated copy of its `mcu.cpp` with `nuked_hl_harness.inc` spliced in. See "The reverb, measured on Nuked-SC55". |
+| `nuked_hl_harness.inc` | the offline driver itself: patch into NVRAM, boot, one note over the UART, WAV out at 64 kHz. |
+| `jv_reverb_cal.py` | renders engine and emulator side by side, compares reverb gain and RT60 per type and time, and with `--apply` writes the fitted tables into `jv_calibration.h`. |
 
 ### Building the probe
 
@@ -910,22 +913,12 @@ train: 64 / 126 / 188 / 250 / 316 / 378 ms alternating sides against the
 reference's 62 / 124 / 184 / 246 / 306 / 368, decay ratio 0.484 against 0.485,
 and peak level 0.1660 against 0.1659.
 
-**The six reverbs are matched, not reproduced.** RT60 is measured per type at
-five time settings (`JV_REVERB_TIME_MS`) and the engine runs a Schroeder
-comb/allpass network sized to hit it, landing within 1 % everywhere:
-
-| type | t=0 | t=64 | t=127 |
-|------|-----|------|-------|
-| ROOM1 | 281 [276] | 618 [614] | 1130 [1124] |
-| STAGE2 | 322 [318] | 1362 [1354] | 5460 [5420] |
-| HALL1 | 527 [524] | 1203 [1196] | 3603 [3583] |
-| HALL2 | 407 [404] | 1303 [1296] | 6625 [6572] |
-
-The topology is not the chip's, and it shows in the residual: tail level is
-2.4 dB out on average (3.4 dB absolute), worst on the room types at very short
-decay, where the reference's level falls away faster than a Schroeder network's
-does. Reverb time in the factory banks has a median of 80 and only 12 of 125
-patches sit below 32, so the fit is good where it is used.
+**The six reverbs are matched, not reproduced.** The engine runs a Schroeder
+comb/allpass network of its own, sized per type and time to hit a measured
+RT60 (`JV_REVERB_TIME_MS`) and scaled to a measured output level
+(`JV_REVERB_LEVEL`). The numbers that once stood here were taken on a reference
+whose reverb did not recirculate and are withdrawn; the tables now come from
+Nuked-SC55 -- see "The reverb, measured on Nuked-SC55".
 
 **The reverb type is bits 0-2, not the low nibble.** The manual gives the range
 as 0-7 and bit 3 of patch-common +12 is something else, set on 40 of the 192
@@ -935,14 +928,11 @@ a room or a hall. It sounded exactly like that, and it survived every level and
 decay measurement because those were all made by setting the type byte
 explicitly to 0..5.
 
-**The tail level is right in isolation and low on real patches.** With the level
-table fitted, the isolated reverb matches the reference to 0.0 dB across every
-type and time. On A04, whose piano samples decay through the note, the engine's
-tail sits about 13 dB low. The reverb is linear, so this is not a gain error: a
-comb bank driven by a decaying input accumulates less than the chip's network
-does. Same root cause as the burst measurement being 12-41 dB quiet while a
-flat-sustain note was 5.7 dB loud -- the build-up differs, and no single gain
-fixes both. Open.
+**The tail level was low on real patches** -- about 13 dB on A04 -- and the
+explanation given here at the time, a comb bank accumulating less than the
+chip's network on a decaying input, was wrong. The level table had been fitted
+to a reverb that did not recirculate; refitted against one that does, the
+deficit is gone. See "The reverb, measured on Nuked-SC55".
 
 Two things worth carrying forward:
 
@@ -1191,12 +1181,15 @@ makes a dropped sample safe. Zeroing its table entry fails `start < loop` there,
 so a tone naming it falls silent instead of playing whatever now sits at that
 address.
 
-## The reverb, and where it stops
+## The reverb's tap geometry, and a wrong turn
 
 The reverb is the one part of the engine that is matched rather than
 reproduced: the type, time and level laws are measured, but the network behind
-them is a Schroeder bank of my own, and its tails run about 13 dB low on
-material that decays. This is what came of trying to settle it.
+them is a Schroeder bank of my own. At the time of this section its tails ran
+about 13 dB low on material that decays, and this is what came of trying to
+settle it. The tap geometry below stands. The conclusion this section first
+drew -- that the emulator's reverb does not recirculate and cannot be measured
+-- does not, and is withdrawn at the end.
 
 The effects sit inside the PCM chip, whose delay memory the reference emulator
 models as `eram`, 0x4000 words -- 512 ms at 32 kHz. Every effect slot addresses
@@ -1250,85 +1243,31 @@ reverb type. It looks like an answer and is not one, and the first version of
 this tool was thrown away for it. The address trace above is immune to that
 because it records every access rather than one instant.
 
-Neither is the decay, and for a blunter reason: **there is no decay**. The
-effect section moves signal through the delay memory -- the addressing is real,
-which is why the tap trace works -- but it does not recirculate. What comes out
-is a delayed copy of what went in, and it stops when the input stops.
+**The wrong turn.** This section went on to say that the effect section did not
+recirculate at all: rendering a note with the per-tone reverb send at 127 and at
+0 and subtracting gave a window that opened 375 ms after the note and closed
+with it, unmoved by reverb type or time. From that it concluded that the GP
+chip's effects were a program in an unread ROM, that no emulator ran them, and
+that the engine's level and decay tables had been fitted to a dry release plus a
+delayed copy.
 
-Isolate the effect by rendering a note twice, once with the per-tone reverb send
-at 127 and once at 0 (`+82` in `jv_tone_map.h`), and subtract. The difference is
-exactly zero, then present, then exactly zero again. Vary how long the key is
-held and the window moves with it:
+The last part was right; the rest was not. Current Nuked-SC55 has carried an
+effect pipeline for the GP chip in `src/pcm.cpp` since the spring of 2024 -- the
+same code, once formatting is set aside, that sits in the `jv880_juce` copy this
+harness links against -- and driven headless (see "The reverb, measured
+on Nuked-SC55") it produces a reverb that recirculates, whose
+decay follows type and time from 0.3 to 7.6 s, and whose return at level 0 is
+digital silence. So the emulator was never missing the effect; the measurement
+above was a fault of how it was driven here, and which part of the old harness
+caused it was not traced.
 
-```
-key down  60 ms   difference present from 375 ms to  625 ms   (275 ms)
-key down 500 ms   difference present from 375 ms to 1150 ms   (800 ms)
-```
-
-The onset stays at 375 ms -- the propagation time to the output taps -- while
-the length follows the note. A reverb tail would outlast its input and decay;
-this ends with it. Nothing changes with the reverb type or the time setting,
-because there is no loop for them to act on.
-
-**Consequences for the engine.** `jv_reverb_rt60_ms` and `jv_reverb_level` were
-fitted here, and there is no reverb tail here to fit to. The note in
-`Engine::Reverb` records the measurement as taken "in context on A04", with the
-dry note still sounding, and describes a decay that steepens from 7 to
-15.6 dB/100 ms where a comb bank falls at a constant 8.9. That shape is what a
-dry release plus a delayed copy looks like when the two are measured together --
-first the note dominating, then dropping away. So the ~13 dB deficit is not a
-tuning error in the Schroeder bank: the curve it is tuned to does not describe a
-reverb.
-
-**This emulator cannot settle it, and the reason is in the silicon.**
-[giulioz/roland-dsps](https://github.com/giulioz/roland-dsps), a survey of
-Roland's custom effect chips, names the one in this machine:
-
-> **GP** (Toshiba TC24SC201AF-002, 1990). Integrated 28-voices sample player
-> with TVF and **ROM-based DSP (chorus/reverb)**. Used in: SC-55, JV-80, many
-> many more.
-
-The JV-880 is the rack JV-80, so that is the chip, and the effects are not a
-wired-up network but a **program in a ROM inside it**. Of every chip in that
-survey the GP is the only one with no emulator of its own; it points at
-Nuked-SC55, which is where this project's reference emulator comes from.
-Nuked-SC55 models the hardware -- registers, addressing, the delay memory --
-but not the program running in it, because that ROM has not been read out.
-
-Which accounts for every observation above. The addressing works, so the taps
-are real and their geometry is worth having. There is no recirculation, because
-the feedback lives in the program. Type and time do nothing, because they are
-parameters to a program that is not running. The measurements were right; what
-was missing was the reason.
-
-So this is not "not reachable yet". Nothing done to the emulator will produce
-the reverb until that ROM is dumped -- optically, as has been done for some of
-the others in that survey, though not for this one. Until then the honest
-position is that the reverb is matched to a curve of unknown provenance, and the
-geometry above is the only measured thing about it. Recordings from hardware
-would be the way round it.
-
-Three lessons, each of which cost a wrong conclusion here. A differential
-measurement is only as good as its control: patch common 13, the reverb return,
-does nothing in this emulator, so toggling it gives exactly the same silence as
-a missing feature -- prove the setup on a control known to work before its
-silence means anything. The check meant to validate the harness, the same
-measurement aimed at the chorus, used the same wrong kind of byte and so
-confirmed the setup instead of testing it. And a difference that is merely
-non-zero proves nothing either: seeing one through the send, this section was
-briefly rewritten to say the reverb worked after all, when what had been found
-was a delay line. Ask what the difference *is*, not whether there is one.
-
-What is left, then, is not a measurement but a decision. The tap geometry above
-is real and the gains are not obtainable here, so a rebuild of `Engine::Reverb`
-on the measured geometry would still be guessing its gains -- against a decay
-law that, as it stands, describes a dry release rather than a reverb. Better
-than today, but not by as much as the geometry alone suggests, and worth doing
-only alongside a decay from hardware.
-
-Until such a recording exists, leaving the reverb as it is and saying so
-plainly, as `README.md` and `Engine::Reverb` both do, beats rebuilding it around
-numbers of unknown provenance.
+What it cost was concrete: `JV_REVERB_LEVEL` was fitted to that delayed copy,
+which left the engine's reverb 3 to 4 dB too loud at the shortest times and up
+to 10.5 dB too quiet at the longest -- the 13 dB on A04. The lesson is the one
+this section already drew, one level further down: a silent or flat result is a
+claim about the harness until a control has shown the harness can see the
+effect at all. Here the control would have been the reverb level byte: a
+reverb whose return at level 0 is not silence is not being measured.
 
 ## The velocity window, and the switch that turns it on
 
@@ -2347,6 +2286,92 @@ even though patching it changes the reference's pitch.
 Something conditions it, and what that is has not been found. The engine keeps
 reading only +13/+14, which is measurably the closer of the two behaviours.
 
+## The reverb, measured on Nuked-SC55
+
+The reverb tables in `jv_calibration.h` -- `JV_REVERB_TIME_MS`,
+`JV_REVERB_LEVEL` and the two delay gains -- are fitted against current
+[nukeykt/Nuked-SC55](https://github.com/nukeykt/Nuked-SC55), whose `pcm.cpp`
+runs the GP chip's effect section. Nothing of it is in this repository; the
+emulator is a measuring instrument, as `jv880_juce` is for the rest of this
+document.
+
+**The renderer.** `build_nuked_hl.sh <Nuked checkout> <romdir>` generates a copy
+of Nuked's `src/mcu.cpp` with the SDL start-up and the real-time run loop cut out
+and `nuked_hl_harness.inc` spliced in, and compiles it with the rest of `src/`.
+The harness does what the reference plugin does to select a patch -- its 362
+bytes into the temporary patch at `nvram[0x0d70]`, `nvram[0x11] = 1` -- but
+before `MCU_Init`, from a stock `jv880_nvram.bin`, then boots, plays one note
+over the UART and writes the chip's 64 kHz output. Two things learned the hard
+way: the firmware needs **more than 3 s** to boot (at 3 s the note is silent,
+at 6 s it plays; the default is 8), and Nuked still links SDL2 for its LCD code,
+so its headers must be present even though nothing opens a window.
+
+The positive control came first: E.Organ 1 rendered on both sides matches at
+0.992 on third-octave band energies, and the reverb level byte at 0 gives
+digital silence after the note -- the control the old harness never passed.
+
+**The measurement.** `jv_reverb_cal.py` renders every patch x type x time four
+times: emulator and engine, reverb level 127 and 0, every tone's reverb send at
+127, chorus off. Both renderers are deterministic, so level 127 minus level 0
+is the reverb's output and nothing else; on the emulator it starts 4.2 ms after
+the note. On that difference:
+
+* **gain** -- reverb energy over the dry render's energy, in dB;
+* **RT60** -- Schroeder backward integral, line fit from -5 to -25 dB (T20 x 3).
+
+Both are ratios within one renderer, so neither depends on how loud the two
+renderers are overall. The fit set is six short-release patches (E.Organ 1,
+Jazz Organ 1, Clav 1, Brass Sect 2, Square Lead, SAW Lead), note 60, 100 ms
+held, so the decay measured is the reverb's and not the note's. Every 16 steps
+of reverb time is a table point; the script scales the current rows by the
+measured ratio and `--apply` writes them back, which converges in three passes
+to 0.0 dB and under 0.3 % RT60 at every point.
+
+What the chip does, averaged over the fit set:
+
+| type | RT60 t=0 | t=64 | t=127 | gain t=0 | t=127 |
+|------|---------:|-----:|------:|---------:|------:|
+| ROOM1  |  325 ms |  521 ms | 1109 ms |  -4.4 dB | -3.2 dB |
+| ROOM2  |  297 ms |  596 ms | 1375 ms |  -7.4 dB | -6.0 dB |
+| STAGE1 |  343 ms |  741 ms | 1367 ms |  -7.4 dB | -5.2 dB |
+| STAGE2 |  480 ms | 1518 ms | 6155 ms | -10.1 dB | -6.8 dB |
+| HALL1  |  765 ms | 1247 ms | 3929 ms |  -9.1 dB | -5.4 dB |
+| HALL2  |  601 ms | 1421 ms | 7563 ms |  -8.1 dB | -5.6 dB |
+
+The reverb's energy rises only 1 to 3 dB from time 0 to 127, where a Schroeder
+comb bank's rises about 14 dB; that is why `JV_REVERB_LEVEL` is a table and not
+a constant, and why it falls with time.
+
+**Validation, on what was not fitted.** Four other patches (bank A 28 and
+31, bank B 24 and 50, counted from 0), notes 48 and 72, times 24, 72, 104 and
+120:
+
+| | gain error, mean / max | RT60 error, mean / max |
+|---|---|---|
+| before (`main`) | 5.0-5.5 / 9.0-9.7 dB | 9-13 % / x1.40 |
+| after | 0.5 / 1.4 dB | 8.5-9 % / x1.34 |
+
+The level is now right; the decay was roughly right before and stays so. The
+remaining RT60 scatter is per patch and per note -- a comb bank's decay depends
+on what it is fed more than the chip's does -- and the topology is still not
+the chip's.
+
+**The delays.** DELAY and PAN-DLY were measured the same way at feedback 0,
+times 16 and 64, on the same six patches. Their timing was already exact (see
+"The reverb, and the two delays hiding in it"); their level was not. The single
+gain they shared left DELAY 1.8 dB and PAN-DLY 8.6 dB quiet, so they now carry
+separate gains, `JV_DELAY_LEVEL_GAIN` 0.746 and `JV_PANDLY_LEVEL_GAIN` 1.630,
+which bring both means to 0.0 dB. Per patch the residual still spreads by up to
+2 dB either way (DELAY -0.5..+2.0, PAN-DLY -1.9..+1.7) for a reason not found.
+
+**The chorus** was checked on the same renderer, chorus level 127 against 0,
+and agrees within 1.5 dB on every type; it is unchanged.
+
+**Limits.** Nuked-SC55's effect section is derived from the silicon, not checked
+against a recorded JV-880 here. It is far better grounded than the curve it
+replaces, but a hardware recording of a long hall would still be the stronger
+reference.
+
 ## Credit
 
 The patch and tone field layout comes from
@@ -2355,11 +2380,19 @@ The patch and tone field layout comes from
 emulator this harness drives -- itself derived from
 [NukeYKT's Nuked-SC55](https://github.com/nukeykt/Nuked-SC55).
 
-The identification of the effect chip, and with it the explanation of why its
-reverb cannot be measured here, comes from the same author's
+The identification of the effect chip comes from the same author's
 [giulioz/roland-dsps](https://github.com/giulioz/roland-dsps). It carries no
 licence file, so nothing is taken from it but the reading; it is cited above as
-a source, which is all it is used for.
+a source, which is all it is used for. (This section once also credited it with
+"why the reverb cannot be measured here"; that explanation was this project's,
+and wrong -- see "The reverb's tap geometry, and a wrong turn".)
+
+The reverb and delay tables are measured on
+[nukeykt/Nuked-SC55](https://github.com/nukeykt/Nuked-SC55) itself, by
+Nuke.YKT, which has been under GPL-2.0-or-later since September 2026.
+`build_nuked_hl.sh` patches a local checkout of it in a scratch directory; none
+of its code is in this repository or in any firmware image, and what is carried
+over is measured numbers, not code or tables read from it.
 
 That emulator is under a licence forbidding sale and commercial use, which is
 compatible with neither MIT nor GPL-3.0. It is therefore **not vendored into

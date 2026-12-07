@@ -2,8 +2,7 @@
 //
 // PicoFaceJV's reverb is matched, not reproduced: the decay time, the
 // decorrelation and the level are measured, but the network behind them is a
-// Schroeder bank of my own, and its tails run about 13 dB low on material that
-// decays. This tool answers half of that -- what the chip's delay network
+// Schroeder bank of my own. This tool answers what the chip's delay network
 // actually is.
 //
 // The effects live inside the PCM chip, whose delay memory the reference
@@ -27,10 +26,11 @@
 // ram2[28..30] per slot, so a snapshot catches one arbitrary moment and reports
 // the same values for every reverb type.
 //
-// WHAT THIS TOOL CANNOT DO. The coefficients are out of reach, and so is the
-// RT60 law -- see README.md, "The reverb, and where it stops". The emulator's
-// reverb does not respond to the type or the time setting at all; the geometry
-// below is the part that is real.
+// WHAT THIS TOOL CANNOT DO. The coefficients are out of reach this way. An
+// earlier note here said the emulator's reverb did not respond to type or time
+// at all; that is withdrawn -- on current Nuked-SC55 it does, and the decay and
+// level are measured there instead (README.md, "The reverb, measured on
+// Nuked-SC55"; tap geometry in "The reverb's tap geometry, and a wrong turn").
 //
 // Build and run: tools/jv_extract/build_fx_taps.sh <romdir>
 
