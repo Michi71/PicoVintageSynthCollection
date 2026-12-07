@@ -5,14 +5,15 @@ Instrument ein Ordner unter `instruments/` und ein eigenes `.uf2`. Alles
 Weitere zur Struktur steht in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md),
 offene Punkte in dessen §8.
 
-**Stand:** Release **v1.26.0** (15.11.2026, Tag auf `7629ee2`): **PicoFaceMT**
-als vierzehntes Instrument und neuntes Release-Binary — Mellotron-artiges
-Tape-Keyboard mit eigener Engine, zehn Bänder (Aufnahmen von Taijiguy, CC BY
-4.0) auf drei Spuren mit Spurwähler, Wow/Flutter, Rückspulzeit und Limit
-(#189), Tastenklick (#191), auf der Hardware getestet, CPU-Spitze unter 5 %;
-Doku dazu (#190, #192). 7,89 MB, braucht den 16-MB-Flash; baut ohne ROMs. Die
-anderen acht Binaries sind unverändert. Davor v1.25.0 mit PicoFaceCM als
-dreizehntem Instrument (#186, #187). Nichts Ungereleastes auf `main`.
+**Stand:** Release **v1.26.1** (07.12.2026, Tag auf `106c17f`): zwei
+PicoFaceJV-Fixes aus einer YouTube-Meldung — Pitch Bend erreicht gehaltene
+Noten (#195), Hall- und Delay-Pegel gegen Nuked-SC55 neu kalibriert (#196,
+Werkzeuge in `tools/jv_extract`, die alte „Hall nicht messbar“-These im README
+zurückgenommen); beides auf der Hardware getestet. Die neun Release-Binaries sind
+unverändert. Davor v1.26.0 mit **PicoFaceMT** als vierzehntem Instrument und
+neuntem Release-Binary (Mellotron-artiges Tape-Keyboard, Aufnahmen von Taijiguy,
+CC BY 4.0, 7,89 MB, braucht den 16-MB-Flash; #189–#192). Nichts Ungereleastes
+auf `main`.
 
 ## Sprache
 
