@@ -557,9 +557,9 @@ void Engine::Reverb::configure(const uint8_t* patch, uint32_t sr) {
     type  = patch[12] & 0x07;
     // The delays pass the signal far more directly than the reverb network, so
     // they carry their own full-scale gain.
-    const float g = (type >= JV_REVERB_TYPE_DELAY)
-                        ? JV_DELAY_LEVEL_GAIN
-                        : jv_reverb_level(type, patch[14]);
+    const float g = (type == JV_REVERB_TYPE_PANDLY) ? JV_PANDLY_LEVEL_GAIN
+                  : (type == JV_REVERB_TYPE_DELAY)  ? JV_DELAY_LEVEL_GAIN
+                  : jv_reverb_level(type, patch[14]);
     level = (float)patch[13] * (g / 127.0f);
     feedback = JV_DELAY_FEEDBACK(patch[15]);
     if (feedback < 0.0f) feedback = 0.0f;
@@ -592,14 +592,12 @@ void Engine::Reverb::configure(const uint8_t* patch, uint32_t sr) {
     // RT60/D repeats, so g = 10^(-3 D / (RT60 * sr)).
     // Per channel, since the two comb sets have different lengths and the same
     // gain would give them different decay times.
-    // JV_REVERB_TIME_MS is fitted to the burst response between -5 and -45 dB,
-    // but the reference's decay is NOT a single exponential: measured in
-    // context on A04 it steepens from 7 to 15.6 dB per 100 ms as the tail dies,
-    // where a comb bank falls at a constant 8.9. Matching the early slope
-    // therefore leaves the late tail hanging 6 to 17 dB high, which is what it
-    // sounds like -- a delay that will not stop. Scaling the target to the
-    // decay measured in context (561 ms against a nominal 743 on A04) puts the
-    // audible part right; the first 100 ms of tail then runs slightly short.
+    // JV_REVERB_TIME_MS is the TARGET handed to this network, not the chip's
+    // RT60: tools/jv_extract/jv_reverb_cal.py scales it until the decay the
+    // network actually produces (Schroeder integral, T20) matches Nuked-SC55's.
+    // An earlier version of this note described the reference's decay as
+    // steepening from 7 to 15.6 dB per 100 ms; that was a dry release plus a
+    // delayed copy measured on a reference whose reverb did not recirculate.
     const float rt = jv_reverb_rt60_ms(type, patch[14]) * 0.001f;
     for (int c = 0; c < 2; c++) {
         for (int k = 0; k < kCombs; k++) {
