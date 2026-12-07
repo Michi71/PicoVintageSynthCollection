@@ -96,6 +96,10 @@ int main(int argc, char** argv) {
     // legato need to show anything at all. Matches jv_probe's "#midi <s> 0x90".
     int note2 = -1; float note2At = 1.0f;
     int modWheel = -1, aftertouch = -1, expression = -1;   // applied at 1.0 s
+    // --bend <semitones>: a pitch-trim change at 1.0 s, under a note that is
+    // already sounding -- what the wheel does. --trim, by contrast, is in place
+    // before the note starts and so never showed that a held note ignored it.
+    float bendSemis = 0.0f; bool bend = false;
     for (int i = 7; i < argc; i++) {
         Mod m{};
         if (!strcmp(argv[i], "--set") && i + 1 < argc &&
@@ -114,6 +118,9 @@ int main(int argc, char** argv) {
         else if (!strcmp(argv[i], "--mod") && i + 1 < argc) modWheel = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--aft") && i + 1 < argc) aftertouch = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--expr") && i + 1 < argc) expression = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--bend") && i + 1 < argc) {
+            bendSemis = (float)atof(argv[++i]); bend = true;
+        }
     }
 
     std::vector<uint8_t> rom2, w1raw, w2raw, w1, w2, wave;
@@ -161,6 +168,7 @@ int main(int argc, char** argv) {
     if (modWheel   >= 0) eng.modWheel((uint8_t)modWheel);
     if (aftertouch >= 0) eng.aftertouch((uint8_t)aftertouch);
     if (expression >= 0) eng.expression((uint8_t)expression);
+    if (bend) eng.setPitchTrim(trim * powf(2.0f, bendSemis / 12.0f));
     if (note2 >= 0) {
         const int at = (int)(SR * note2At);
         if (at >= ctlAt && at < hold) {

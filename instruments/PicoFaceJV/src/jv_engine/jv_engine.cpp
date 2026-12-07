@@ -226,6 +226,13 @@ float lfoDepth(const float* tbl, uint8_t raw) {
 // else, invisible until something outside the chain is measured against.
 constexpr float kMasterTuneCents = 0.0f;
 
+// Playback-rate caps. The trimmed ratio a voice plays at is held to 8x, as it
+// always was. baseInc itself carries no trim any more, so it gets the wider
+// 64x: a trim below 1 (bend down, flat tune) must still be able to pull a ratio
+// that sits above 8 back under it, exactly as when the trim was in baseInc.
+constexpr float kMaxRatio     = 8.0f;
+constexpr float kMaxBaseRatio = 64.0f;
+
 } // namespace
 
 // ------------------------------------------------------------------ envelope
@@ -974,7 +981,14 @@ void Engine::updateModulation(Voice& v, uint32_t clock) {
         const uint32_t half = sr_ / 250u;
         rate *= ((clock / half) & 1u) ? (1.0f - v.fxmK) : (1.0f + v.fxmK);
     }
-    v.inc = (uint32_t)((float)v.baseInc * rate);
+    // The pitch trim (bend, master tune, RPN tune) goes in here, on every
+    // control tick, and not into baseInc: baked in at note-on, a bend only ever
+    // reached the NEXT note and the wheel did nothing to a held one. The 8x cap
+    // is the one note-on used to apply to the trimmed ratio, so a held note
+    // bends exactly as far as a note struck with the wheel already moved.
+    float trimmed = (float)v.baseInc * pitchTrim_;
+    if (trimmed > kMaxRatio * 65536.0f) trimmed = kMaxRatio * 65536.0f;
+    v.inc = (uint32_t)(trimmed * rate);
     // Both signs matter: LFO modulation is negative, but a matrix level
     // destination is positive. An earlier version only applied the negative
     // branch, which silently dropped the whole level destination.
@@ -1055,9 +1069,9 @@ void Engine::startVoice(Voice& v, int toneIndex, uint8_t note, uint8_t vel,
     }
 
     float ratio = powf(2.0f, semis * (1.0f / 12.0f) + cents * (1.0f / 1200.0f));
-    ratio *= 32000.0f / (float)sr_ * pitchTrim_;
+    ratio *= 32000.0f / (float)sr_;   // pitch trim: updateModulation()
     if (ratio < 0.0f) ratio = 0.0f;
-    if (ratio > 8.0f) ratio = 8.0f;
+    if (ratio > kMaxBaseRatio) ratio = kMaxBaseRatio;
     v.baseInc = (uint32_t)(ratio * 65536.0f);
     v.inc = v.baseInc;
 
@@ -1292,9 +1306,9 @@ bool Engine::retuneVoices(uint8_t note, int fromNote) {
         semis += (float)(int8_t)t[38] * 0.01f;
         float cents = ((float)v.smp.tune - 1024.0f) * 0.1f + kMasterTuneCents;
         float ratio = powf(2.0f, semis * (1.0f / 12.0f) + cents * (1.0f / 1200.0f));
-        ratio *= 32000.0f / (float)sr_ * pitchTrim_;
+        ratio *= 32000.0f / (float)sr_;   // pitch trim: updateModulation()
         if (ratio < 0.0f) ratio = 0.0f;
-        if (ratio > 8.0f) ratio = 8.0f;
+        if (ratio > kMaxBaseRatio) ratio = kMaxBaseRatio;
         v.baseInc = (uint32_t)(ratio * 65536.0f);
         v.note = note;
         beginGlide(v, fromNote, note);
