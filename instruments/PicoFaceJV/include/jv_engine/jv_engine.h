@@ -94,8 +94,9 @@ public:
     int bendUpSemis() const { return patch_ ? (patch_[24] & 15) : 2; }
     int bendDownSemis() const { return patch_ ? (int)(int8_t)patch_[23] : -2; }
 
-    // Pitch trim, applied to every voice. Used by the host A/B harness to
-    // calibrate against the reference emulator; 1.0 = no correction.
+    // Pitch trim as a rate ratio, 1.0 = none. The bridge feeds bend, master
+    // tune and RPN tune through it. It reaches sounding voices too, within one
+    // control tick (kControlDiv samples), not only the next note-on.
     void setPitchTrim(float ratio) { pitchTrim_ = ratio; }
 
     // Channel-wide scaling of the two effect sends, for CC91 and CC93 -- the
