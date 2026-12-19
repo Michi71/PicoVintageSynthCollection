@@ -90,3 +90,9 @@ tools/host_tests/cp/out/
 tools/host_tests/m1_engine_test/m1_render
 tools/host_tests/m1_engine_test/out/
 tools/host_tests/m1_engine_test/m1_ui_shots
+
+# Local SC-55 / SC-55mkII / SC-155 ROM archives kept at the top level while the
+# SC-55 work is planned. Roland ROMs never enter the repository; a PicoFaceSC
+# would look for its set in instruments/PicoFaceSC/roms/, like the others.
+/sc55/
+instruments/PicoFaceSC/roms/
