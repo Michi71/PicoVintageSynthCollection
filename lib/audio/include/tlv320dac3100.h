@@ -2,9 +2,8 @@
 //
 // Minimal I2C driver for the TI TLV320DAC3100 onboard the Adafruit Fruit Jam.
 // Configures the DAC for 32-bit stereo I2S slave operation using BCLK as the
-// PLL input (no external MCLK required) and enables both headphone (HPL/HPR)
-// and mono Class-D speaker (SPK) outputs. The speaker is muted automatically
-// while headphones are plugged in (tlv320dac3100_poll).
+// PLL input (no external MCLK required) and enables the headphone outputs
+// (HPL/HPR). The mono Class-D speaker stays powered down for now.
 
 #ifndef _PICOFACE_TLV320DAC3100_H
 #define _PICOFACE_TLV320DAC3100_H
@@ -25,15 +24,6 @@ bool tlv320dac3100_init(uint32_t sample_freq);
 // tier (e.g. 32 kHz <-> 44.1/48 kHz). No-op when the tier is unchanged because
 // BCLK = 64 * fs tracks fs automatically within the 80..110 MHz PLL window.
 bool tlv320dac3100_set_sample_rate(uint32_t sample_freq);
-
-// Headset detector state: 0 nothing plugged in, 1 headphones, 3 headset with
-// microphone, -1 not initialised or I2C error.
-int tlv320dac3100_headset_status(void);
-
-// Call often from the main loop; does work at most every 250 ms. Powers the
-// Class-D speaker down while headphones are plugged in and up when they are
-// removed. Writes to the codec only on a change.
-void tlv320dac3100_poll(uint32_t now_ms);
 
 #ifdef __cplusplus
 }

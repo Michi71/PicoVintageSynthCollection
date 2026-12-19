@@ -285,8 +285,8 @@ cmake --build build-b
 ```
 
 `-DPICOFACE_BOARD=fruit_jam` builds for the **Adafruit Fruit Jam**: I2S to its
-onboard TLV320DAC3100 codec, which the firmware sets up over I2C, with the
-speaker switched off while headphones are plugged in. DIN MIDI moves to the
+onboard TLV320DAC3100 codec, which the firmware sets up over I2C; sound
+comes from the headphone jack, the built-in speaker stays off for now. DIN MIDI moves to the
 header's GP8/GP9 there and the onboard buttons stand in for the encoder
 switches; the panel itself is not supported on that board yet. Pins, codec
 set-up and the open points are in [docs/BOARD_FRUIT_JAM.md](docs/BOARD_FRUIT_JAM.md).

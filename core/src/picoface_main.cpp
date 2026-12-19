@@ -532,10 +532,6 @@ int main(void)
 
         const uint32_t now = to_ms_since_boot(get_absolute_time());
 
-        // Output-stage housekeeping (Fruit Jam: speaker off while headphones
-        // are plugged in). A no-op on boards without a codec to look after.
-        audio_output_poll(now);
-
         // 4. UI tick, at most every 20 ms and only while the display is not being pushed out
         // uiTick draws into the u8g2 buffer only; Display::flush() just arms the incremental push.
         if (picoface_ui_flush_mask == 0 && (now - last_ui_ms) >= 20) {

@@ -112,12 +112,3 @@ void audio_set_sample_freq(uint32_t sample_freq)
     tlv320dac3100_set_sample_rate(sample_freq);
 #endif
 }
-
-void audio_output_poll(uint32_t now_ms)
-{
-#if defined(PICOFACE_DAC_TLV320) && PICOFACE_DAC_TLV320
-    tlv320dac3100_poll(now_ms);
-#else
-    (void)now_ms;
-#endif
-}

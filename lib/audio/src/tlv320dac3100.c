@@ -18,13 +18,10 @@
 //     tier 2 (fs <= 24 kHz, e.g. 22.05 / 24 kHz): R=2, J=32, NDAC=8, MDAC=4
 //       22.05 kHz -> PLL = 90.3168 MHz, DAC_CLK = 11.2896 MHz, MOD = 2.8224 MHz
 //
-// Headphone detection:
-//   The codec's own headset detector (page 0 reg 0x43) watches the jack and
-//   debounces it in hardware. tlv320dac3100_poll() reads its status at most
-//   every TLV320_POLL_MS and powers the Class-D speaker amplifier (page 1 reg
-//   0x20) down while something is plugged in, up again when it is pulled. The
-//   register only changes on a state change; the steady state costs one
-//   single-byte I2C read per poll (~0.1 ms on i2c0, which the OLED does not use).
+// Outputs: headphones only, for now. The Class-D speaker amplifier is left
+// powered down and its driver muted. An automatic switch on the codec's
+// headset detector was tried and taken out again: on the Fruit Jam the
+// detector did not report the jack reliably (docs/BOARD_FRUIT_JAM.md).
 
 #include "tlv320dac3100.h"
 
@@ -60,25 +57,9 @@
 #define TLV320_RESET_PIN        22u
 #endif
 
-// Page 0 reg 0x43: bit 7 enable, bits 6:5 status (0 none, 1 headphones,
-// 3 headset with mic), bits 4:2 detect debounce (0b011 = 128 ms), bits 1:0
-// button debounce (unused).
-#define TLV320_HSDET_ENABLE     0x80u
-#define TLV320_HSDET_DEB_128MS  (0x3u << 2)
-#define TLV320_HSDET_STATUS(r)  (((r) >> 5) & 0x3u)
-
-// Page 1 reg 0x20: bit 7 powers the Class-D amplifier; bits 6:1 are written
-// as the datasheet's reset value 0b000011.
-#define TLV320_SPK_AMP_ON       0x86u
-#define TLV320_SPK_AMP_OFF      0x06u
-
-#define TLV320_POLL_MS          250u
-
 static int8_t   s_clock_tier = -1;
 static bool     s_initialized = false;
 static int8_t   s_page = -1;            // last page selected, -1 = unknown
-static int8_t   s_speaker_on = -1;      // -1 = not yet decided
-static uint32_t s_last_poll_ms = 0;
 
 static bool tlv320_write_reg(uint8_t reg, uint8_t val)
 {
@@ -94,20 +75,6 @@ static bool tlv320_select_page(uint8_t page)
     return ok;
 }
 
-static bool tlv320_read_reg(uint8_t reg, uint8_t* val)
-{
-    if (i2c_write_timeout_us(TLV320_I2C_INST, TLV320_I2C_ADDR, &reg, 1, true, TLV320_I2C_TIMEOUT_US) != 1)
-        return false;
-    return i2c_read_timeout_us(TLV320_I2C_INST, TLV320_I2C_ADDR, val, 1, false, TLV320_I2C_TIMEOUT_US) == 1;
-}
-
-static bool tlv320_set_speaker(bool on)
-{
-    if (!tlv320_select_page(0x01u)) return false;
-    if (!tlv320_write_reg(0x20u, on ? TLV320_SPK_AMP_ON : TLV320_SPK_AMP_OFF)) return false;
-    s_speaker_on = on ? 1 : 0;
-    return tlv320_select_page(0x00u);
-}
 
 static int8_t tlv320_tier_for_rate(uint32_t sample_freq)
 {
@@ -214,17 +181,13 @@ bool tlv320dac3100_init(uint32_t sample_freq)
     // Route Left/Right analog volume to HPL/HPR at 0 dB
     if (!tlv320_write_reg(0x24u, 0x80u)) return false;
     if (!tlv320_write_reg(0x25u, 0x80u)) return false;
-    // Route Left analog volume to SPK at -6 dB (0x8C = route enabled + 12 * 0.5 dB atten)
-    if (!tlv320_write_reg(0x26u, 0x8Cu)) return false;
     // Unmute HPL and HPR drivers at 0 dB gain
     if (!tlv320_write_reg(0x28u, 0x06u)) return false;
     if (!tlv320_write_reg(0x29u, 0x06u)) return false;
-    // Unmute Class-D speaker driver at +6 dB (minimum) gain
-    if (!tlv320_write_reg(0x2Au, 0x04u)) return false;
-    // Class-D speaker amplifier on. tlv320dac3100_poll() turns it off while
-    // headphones are plugged in; until the first poll the speaker plays.
-    if (!tlv320_write_reg(0x20u, TLV320_SPK_AMP_ON)) return false;
-    s_speaker_on = 1;
+    // Class-D speaker: not routed, driver muted, amplifier powered down.
+    if (!tlv320_write_reg(0x26u, 0x7Fu)) return false;   // SPK analog volume: route off, -78 dB
+    if (!tlv320_write_reg(0x2Au, 0x00u)) return false;   // SPK driver muted
+    if (!tlv320_write_reg(0x20u, 0x06u)) return false;   // SPK amplifier powered down
 
     // Page 0: Power up DAC channels and unmute digital volume
     if (!tlv320_select_page(0x00u)) return false;
@@ -236,33 +199,8 @@ bool tlv320dac3100_init(uint32_t sample_freq)
     // Unmute DAC_L and DAC_R
     if (!tlv320_write_reg(0x40u, 0x00u)) return false;
 
-    // Headset detection on, 128 ms debounce in the codec itself.
-    if (!tlv320_write_reg(0x43u, TLV320_HSDET_ENABLE | TLV320_HSDET_DEB_128MS)) return false;
-
     s_initialized = true;
     return true;
-}
-
-int tlv320dac3100_headset_status(void)
-{
-    if (!s_initialized) return -1;
-    uint8_t r;
-    if (!tlv320_select_page(0x00u) || !tlv320_read_reg(0x43u, &r)) {
-        s_page = -1;
-        return -1;
-    }
-    return (int)TLV320_HSDET_STATUS(r);
-}
-
-void tlv320dac3100_poll(uint32_t now_ms)
-{
-    if (!s_initialized || (now_ms - s_last_poll_ms) < TLV320_POLL_MS) return;
-    s_last_poll_ms = now_ms;
-
-    const int status = tlv320dac3100_headset_status();
-    if (status < 0) return;   // bus error: leave the speaker as it is
-    const bool want_speaker = (status == 0);
-    if (s_speaker_on != (want_speaker ? 1 : 0)) (void)tlv320_set_speaker(want_speaker);
 }
 
 bool tlv320dac3100_set_sample_rate(uint32_t sample_freq)

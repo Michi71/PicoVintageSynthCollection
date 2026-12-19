@@ -15,10 +15,4 @@ audio_buffer_pool_t *init_audio(uint32_t sample_freq = 44100, uint buffer_count 
 // (compares producer_pool->format->sample_freq with shared_state.freq).
 void audio_set_sample_freq(uint32_t sample_freq);
 
-// Housekeeping for an output stage that needs it, called from the main loop
-// with the current time. On the Fruit Jam's TLV320DAC3100 it switches the
-// speaker off while headphones are plugged in; on every other board it is a
-// no-op.
-void audio_output_poll(uint32_t now_ms);
-
 #endif // __AUDIO_SUBSYSTEM_H__

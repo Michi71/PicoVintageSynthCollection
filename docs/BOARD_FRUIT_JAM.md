@@ -4,7 +4,8 @@ The Adafruit Fruit Jam is an RP2350B
 board (48 GPIOs, 16 MB flash, 8 MB PSRAM) with an onboard TI TLV320DAC3100
 codec driving a 3.5 mm headphone jack and a small Class-D speaker. The
 `fruit_jam` board variant builds every instrument for it; the sound comes out
-of the board itself, no audio HAT needed.
+of the board's headphone jack, no audio HAT needed. The speaker is off for
+now, see below.
 
 ```bash
 cmake -S . -B build-fruit-jam -G Ninja -DCMAKE_BUILD_TYPE=Release -DPICOFACE_BOARD=fruit_jam
@@ -39,7 +40,9 @@ the same as on a Pico 2.
 **stdio over UART is off.** The Fruit Jam's board header makes uart1 the
 default UART, and DIN MIDI owns uart1 and its interrupt exclusively
 (`core/src/midi_serial.cpp`). Leaving stdio on would make the SDK claim the
-same UART at start-up.
+same UART at start-up, and every `printf` would go out of the MIDI port. So
+`cmake/PicoFaceInstrument.cmake` neither enables nor links `pico_stdio_uart`
+for this board; `picotool info` on a Fruit Jam image lists no UART pins.
 
 **DIN MIDI is on GP8/GP9, not GP4/GP5.** On the Fruit Jam GP4 and GP5 are
 BUTTON2 and BUTTON3. The MIDI TX pad is driven at 12 mA, and pressing BUTTON2
@@ -63,29 +66,35 @@ first, so that BCLK is already running, then:
   set when an instrument switches its rate across one of those borders, with
   the DAC muted while the PLL relocks;
 - sets I2S, 32-bit words, codec as clock slave;
-- powers the headphone drivers (0 dB) and the Class-D speaker (-6 dB analogue
-  volume, +6 dB driver gain, left channel only: the speaker is mono).
+- powers the headphone drivers (0 dB) and leaves the Class-D speaker
+  unrouted, muted and powered down.
 
-### Headphones switch the speaker off
+### The speaker is off
 
-The codec has a headset detector on the jack. It is enabled at start-up with
-a 128 ms debounce in the codec itself. The main loop calls
-`audio_output_poll()`, which on this board reads the detector (page 0,
-register 0x43, bits 6:5) at most every 250 ms. While anything is plugged in
-the Class-D amplifier is powered down (page 1, register 0x20, bit 7); when the
-plug comes out it is powered up again. The headphone outputs are never
-switched: they simply carry the signal whether something is listening or not.
+Sound comes only from the headphone jack, which works as a line output too.
+The speaker itself works: with its amplifier forced on, a test build played
+through the speaker and the jack at once.
 
-The cost is one single-byte I2C read every 250 ms, about 0.1 ms on I2C0,
-which nothing else in the firmware uses. The codec is only written when the
-state changes. A read that fails leaves the speaker as it was.
+What did not work is switching it automatically. The codec has a headset
+detector (page 0, register 0x43), and the first version of this variant
+powered the speaker down whenever the detector reported a plug. On a Fruit Jam
+the speaker then stayed silent with the jack empty as well, so the detector does
+not report the jack the way that code assumed -- whether the jack's detect
+contact reaches the codec, or MICBIAS (page 1, register 0x2E) has to be on for
+it to see anything, is not known. Until it is, the speaker stays off rather
+than playing on top of the headphones.
 
-**Not yet confirmed on hardware:** that the Fruit Jam's jack is wired to the
-codec's detector so that it reports a plain headphone plug. If plugging in
-does not silence the speaker, the first thing to check is the status the
-codec reports (`tlv320dac3100_headset_status()`: 0 nothing, 1 headphones,
-3 headset with microphone); some designs need MICBIAS (page 1, register 0x2E)
-powered for the detector to see a plug.
+### Measured on hardware
+
+Recorded from the headphone jack into a PC line input:
+
+- PicoFaceCM (32 kHz): A3 and A4 at 220.9 and 441.8 Hz, +7 cents -- the
+  rounding of the integer I2S clock divider at 444 MHz, exactly as expected.
+  Clocks and the 32 kHz divider set are right.
+- PicoFaceCP (44.1 kHz): plays cleanly, but 6.5 % flat (A4 at 410 Hz) on
+  every note. CM rules out the system clock; whether this is CP's own tuning
+  or the 44.1 kHz divider set is open and needs a second, plainly tuned
+  44.1 kHz instrument (or the same CP image on the reference board) to settle.
 
 ## The panel
 

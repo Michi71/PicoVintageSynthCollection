@@ -160,7 +160,10 @@ function(picoface_add_instrument)
         pico_unique_id
         pico_util_buffer
         pico_multicore
-        pico_stdio_uart
+        # Not on the Fruit Jam: linking pico_stdio_uart turns stdio over UART
+        # on whatever pico_enable_stdio_uart() says, and there the default UART
+        # is uart1 on GP8/GP9 -- DIN MIDI's UART and pins (project_config.h).
+        $<$<NOT:$<STREQUAL:${PICOFACE_BOARD},fruit_jam>>:pico_stdio_uart>
         tinyusb_device
         tinyusb_board
         Audio
