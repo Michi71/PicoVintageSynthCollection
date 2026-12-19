@@ -5,6 +5,12 @@ add_library(Audio STATIC
 	src/audio_subsystem.cpp
 )
 
+if(PICOFACE_DAC_TLV320)
+	target_sources(Audio PRIVATE src/tlv320dac3100.c)
+	target_compile_definitions(Audio PUBLIC PICOFACE_DAC_TLV320=1)
+	target_link_libraries(Audio hardware_i2c)
+endif()
+
 target_include_directories(Audio PUBLIC
 	${CMAKE_CURRENT_LIST_DIR}/include
 )

@@ -1,0 +1,35 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": { "major": 3, "minor": 21, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "pico",
+      "displayName": "Pico 2 format (default board)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "PICOFACE_BOARD": "pico"
+      }
+    },
+    {
+      "name": "rp2350b-plus-w",
+      "displayName": "Waveshare RP2350B-Plus-W",
+      "inherits": "pico",
+      "binaryDir": "${sourceDir}/build-b",
+      "cacheVariables": { "PICOFACE_BOARD": "rp2350b_plus_w" }
+    },
+    {
+      "name": "fruit-jam",
+      "displayName": "Adafruit Fruit Jam",
+      "inherits": "pico",
+      "binaryDir": "${sourceDir}/build-fruit-jam",
+      "cacheVariables": { "PICOFACE_BOARD": "fruit_jam" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "pico", "configurePreset": "pico" },
+    { "name": "rp2350b-plus-w", "configurePreset": "rp2350b-plus-w" },
+    { "name": "fruit-jam", "configurePreset": "fruit-jam" }
+  ]
+}

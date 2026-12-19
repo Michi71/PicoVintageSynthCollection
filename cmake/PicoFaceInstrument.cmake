@@ -130,7 +130,13 @@ function(picoface_add_instrument)
     # --- program metadata / stdio ---------------------------------------------
     pico_set_program_name(${PF_NAME} "${PF_PROGRAM_NAME}")
     pico_set_program_version(${PF_NAME} "${PF_VERSION}")
-    pico_enable_stdio_uart(${PF_NAME} 1)
+    # On Adafruit Fruit Jam, PICO_DEFAULT_UART is uart1, which conflicts with
+    # DIN MIDI (midi_serial.cpp owns uart1 and UART1_IRQ exclusively).
+    if(PICOFACE_BOARD STREQUAL "fruit_jam")
+        pico_enable_stdio_uart(${PF_NAME} 0)
+    else()
+        pico_enable_stdio_uart(${PF_NAME} 1)
+    endif()
     pico_enable_stdio_usb(${PF_NAME} 0)
 
     # --- link libraries ---------------------------------------------------------

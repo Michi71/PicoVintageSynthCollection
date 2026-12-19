@@ -1,5 +1,8 @@
 #include "hardware/pio.h"
 #include "audio_subsystem.h"
+#if defined(PICOFACE_DAC_TLV320) && PICOFACE_DAC_TLV320
+#include "tlv320dac3100.h"
+#endif
 
 // This library is intentionally independent of the instrument configuration
 // (project_config.h). The I2S pins below default to the values shared by all
@@ -75,6 +78,10 @@ audio_buffer_pool_t *init_audio(uint32_t sample_freq, uint buffer_count)
         give_audio_buffer(producer_pool, buffer);
     }
     audio_i2s_set_enabled(true);
+#if defined(PICOFACE_DAC_TLV320) && PICOFACE_DAC_TLV320
+    // Start PIO I2S first so BCLK is toggling before the TLV320DAC3100 PLL locks.
+    tlv320dac3100_init(sample_freq);
+#endif
 #elif USE_AUDIO_PWM
     output_format = audio_pwm_setup(&s_audio_format, -1, &default_mono_channel_config);
     if (!output_format)
@@ -101,4 +108,16 @@ audio_buffer_pool_t *init_audio(uint32_t sample_freq, uint buffer_count)
 void audio_set_sample_freq(uint32_t sample_freq)
 {
     s_audio_format.sample_freq = sample_freq;
+#if defined(PICOFACE_DAC_TLV320) && PICOFACE_DAC_TLV320
+    tlv320dac3100_set_sample_rate(sample_freq);
+#endif
+}
+
+void audio_output_poll(uint32_t now_ms)
+{
+#if defined(PICOFACE_DAC_TLV320) && PICOFACE_DAC_TLV320
+    tlv320dac3100_poll(now_ms);
+#else
+    (void)now_ms;
+#endif
 }

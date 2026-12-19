@@ -10,11 +10,38 @@
 #ifndef __PROJECT_CONFIG_H__
 #define __PROJECT_CONFIG_H__
 
+// The board header (via pico.h) defines the board macros tested below, such as
+// ADAFRUIT_FRUIT_JAM. Included here so that the pin map never depends on
+// whether the including file happened to pull in an SDK header first.
+#include "pico.h"
+
 // DIN MIDI on uart1, behind the opto-coupler on the board. uart0 (GPIO 0/1)
 // stays reserved for stdio, so the two never collide.
+#if defined(ADAFRUIT_FRUIT_JAM)
+// Adafruit Fruit Jam: GP4/GP5 are BUTTON2/BUTTON3 there, and a UART TX driving
+// GP4 high at 12 mA would be shorted to ground by every press of BUTTON2. DIN
+// MIDI moves to GP8/GP9, the board's own UART1 TX/RX on the header (D8/D9).
+// Nothing else claims them: the Fruit Jam build has stdio over UART switched
+// off (cmake/PicoFaceInstrument.cmake). See docs/BOARD_FRUIT_JAM.md.
+#define PIN_MIDI_RX 9
+#define PIN_MIDI_TX 8
+#else
 #define PIN_MIDI_RX 5
 #define PIN_MIDI_TX 4
+#endif
 
+// I2S audio & status LED pins. The audio library takes its I2S pins from the
+// board variant in CMakeLists.txt (PICO_AUDIO_I2S_*); the three below document
+// the wiring and must agree with it.
+#if defined(ADAFRUIT_FRUIT_JAM)
+// Adafruit Fruit Jam onboard TI TLV320DAC3100 (MCLK on GP25 is not used: the
+// codec's PLL runs from BCLK). Red LED on GP29.
+#define PIN_I2S_DOUT  24
+#define PIN_I2S_BCK   26
+#define PIN_I2S_WS    27
+
+#define PIN_LED       29
+#else
 // Pimoroni Pico Audio
 //#define PIN_I2S_DOUT  9
 //#define PIN_I2S_BCK   10
@@ -26,6 +53,7 @@
 #define PIN_I2S_WS    28
 
 #define  PIN_LED	  25
+#endif
 
 #define PIN_OLED_SDA  2
 #define PIN_OLED_SCL  3
@@ -74,17 +102,31 @@
 // Selector encoder
 #define PIN_SEL_CLK   7
 #define PIN_SEL_DT    6
-#define PIN_SEL_SW    8
 
 // Param A encoder
 #define PIN_PA_CLK    11
 #define PIN_PA_DT     10
-#define PIN_PA_SW     14   // optional switch
 
 // Param B encoder
 #define PIN_PB_CLK    13
 #define PIN_PB_DT     12
+
+#if defined(ADAFRUIT_FRUIT_JAM)
+// The Fruit Jam's three onboard buttons stand in for the encoder switches
+// (active low with pull-ups, as PushButton expects), so the switch-driven
+// parts of the panel -- the three-button firmware-update gesture among them --
+// work without extra wiring. BUTTON1 is also BOOT, which only matters at
+// power-up. The encoder A/B pins above are not reachable on this board (GP11
+// is the USB-host 5 V enable, GP12-15 are HDMI); a Fruit Jam panel is still
+// to come, see docs/BOARD_FRUIT_JAM.md.
+#define PIN_SEL_SW    0    // BUTTON1 / BOOT
+#define PIN_PA_SW     4    // BUTTON2
+#define PIN_PB_SW     5    // BUTTON3
+#else
+#define PIN_SEL_SW    8
+#define PIN_PA_SW     14   // optional switch
 #define PIN_PB_SW     15   // optional switch
+#endif
 
 // QMI M0_TIMING values. Bit layout (see hardware/regs/qmi.h):
 //   CLKDIV  [7:0]   flash clock = clk_sys / CLKDIV

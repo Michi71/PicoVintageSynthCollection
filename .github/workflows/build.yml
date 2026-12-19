@@ -91,6 +91,53 @@ jobs:
           path: artifacts/*
           if-no-files-found: error
 
+  # The Adafruit Fruit Jam variant (docs/BOARD_FRUIT_JAM.md): every instrument
+  # that builds from the repository, in one configure, so a change that breaks
+  # only the RP2350B / TLV320DAC3100 build shows up on the PR. Not run on tags:
+  # the release job collects every artifact of the run, and the released UF2s
+  # are the default board's.
+  build-fruit-jam:
+    name: Build Fruit Jam variant
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Install ARM toolchain
+        uses: carlosperate/arm-none-eabi-gcc-action@v1
+        with:
+          release: 'latest'
+
+      - name: Install host tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build build-essential python3 python3-numpy \
+            libusb-1.0-0-dev pkg-config
+
+      # The ROM instruments remove themselves from the build without their
+      # ROM sets, as in the default job.
+      - name: Configure
+        run: |
+          cmake -S . -B build-fruit-jam -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DPICOFACE_BOARD=fruit_jam
+
+      - name: Build
+        run: cmake --build build-fruit-jam -j$(nproc)
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: fruit-jam-firmware
+          path: build-fruit-jam/*.uf2
+          if-no-files-found: error
+
   # Everything under tools/host_tests that needs neither a sound card, a MIDI
   # port nor a ROM set: the core's veeprom, the D-50 laws, the OB-X engine
   # checks, the DX SysEx round trip, the J6 panel and patch store, the YC
