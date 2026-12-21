@@ -10,14 +10,15 @@
 #ifndef __PROJECT_CONFIG_H__
 #define __PROJECT_CONFIG_H__
 
-// The board header (via pico.h) defines the board macros tested below, such as
-// ADAFRUIT_FRUIT_JAM. Included here so that the pin map never depends on
-// whether the including file happened to pull in an SDK header first.
-#include "pico.h"
+// The pin map's default is the reference board's (hardware/). The Fruit Jam
+// pins are selected by PICOFACE_BOARD_FRUIT_JAM, which only that variant's
+// build passes (cmake/PicoFaceInstrument.cmake). Do not include pico.h here to
+// test the SDK's board macro instead: the host tests compile this file on the
+// desktop, where there is no SDK.
 
 // DIN MIDI on uart1, behind the opto-coupler on the board. uart0 (GPIO 0/1)
 // stays reserved for stdio, so the two never collide.
-#if defined(ADAFRUIT_FRUIT_JAM)
+#if defined(PICOFACE_BOARD_FRUIT_JAM)
 // Adafruit Fruit Jam: GP4/GP5 are BUTTON2/BUTTON3 there, and a UART TX driving
 // GP4 high at 12 mA would be shorted to ground by every press of BUTTON2. DIN
 // MIDI moves to GP8/GP9, the board's own UART1 TX/RX on the header (D8/D9).
@@ -33,7 +34,7 @@
 // I2S audio & status LED pins. The audio library takes its I2S pins from the
 // board variant in CMakeLists.txt (PICO_AUDIO_I2S_*); the three below document
 // the wiring and must agree with it.
-#if defined(ADAFRUIT_FRUIT_JAM)
+#if defined(PICOFACE_BOARD_FRUIT_JAM)
 // Adafruit Fruit Jam onboard TI TLV320DAC3100 (MCLK on GP25 is not used: the
 // codec's PLL runs from BCLK). Red LED on GP29.
 #define PIN_I2S_DOUT  24
@@ -111,7 +112,7 @@
 #define PIN_PB_CLK    13
 #define PIN_PB_DT     12
 
-#if defined(ADAFRUIT_FRUIT_JAM)
+#if defined(PICOFACE_BOARD_FRUIT_JAM)
 // The Fruit Jam's three onboard buttons stand in for the encoder switches
 // (active low with pull-ups, as PushButton expects), so the switch-driven
 // parts of the panel -- the three-button firmware-update gesture among them --

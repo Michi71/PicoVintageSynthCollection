@@ -203,6 +203,11 @@ function(picoface_add_instrument)
         PICOFACE_USB_PID=${PF_USB_PID}
         PICOFACE_VERSION=\"${PF_VERSION}\"
     )
+    # Selects the Fruit Jam pins in project_config.h. The default board passes
+    # nothing here: its pin map is what that header says without any define.
+    if(PICOFACE_BOARD STREQUAL "fruit_jam")
+        list(APPEND _defines PICOFACE_BOARD_FRUIT_JAM=1)
+    endif()
     if(PICOFACE_BOOT_DIAG)
         list(APPEND _defines PICOFACE_BOOT_DIAG=1)
     endif()
