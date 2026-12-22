@@ -29,9 +29,11 @@ while plugging in USB, then copy the `.uf2` onto the `RP2350` drive.
 | SDK board | `sparkfun_promicro_rp2350` | `adafruit_fruit_jam` (RP2350B, 16 MB) |
 | I2S DIN / BCLK / WS | GP26 / GP27 / GP28 | GP24 / GP26 / GP27 |
 | DAC | external I2S DAC, no control bus | TLV320DAC3100, set up over I2C0 (GP20/21, 0x18) |
-| DIN MIDI TX / RX (uart1) | GP4 / GP5 | GP8 / GP9 (header D8 / D9) |
-| encoder switches SEL / A / B | GP8 / GP14 / GP15 | GP0 / GP4 / GP5 (BUTTON1 / 2 / 3) |
+| DIN MIDI TX / RX (uart1) | GP4 / GP5 | GP10 / GP41 (header D10 / A1) |
 | DIN MIDI RX pull | none (4k7 on the board) | internal pull-up |
+| OLED (SH1106) | I2C1, GP2 / GP3, 1 MHz | I2C0, GP20 / GP21 (STEMMA QT), 400 kHz |
+| encoders SEL / A / B (A, B pins) | GP7,6 / GP11,10 / GP13,12, all on PIO1 | GP6,7 / GP42,43 / GP44,45 (D6,D7 / A2,A3 / A4,A5); SEL on PIO0, A and B on PIO1 at GPIO base 16 |
+| encoder switches SEL / A / B | GP8 / GP14 / GP15 | GP0 / GP4 / GP5 (BUTTON1 / 2 / 3) |
 | status LED | GP25 | GP29 |
 | stdio over UART | on (uart0) | off, see below |
 
@@ -47,15 +49,20 @@ same UART at start-up, and every `printf` would go out of the MIDI port. So
 `cmake/PicoFaceInstrument.cmake` neither enables nor links `pico_stdio_uart`
 for this board; `picotool info` on a Fruit Jam image lists no UART pins.
 
-**DIN MIDI is on GP8/GP9, not GP4/GP5.** On the Fruit Jam GP4 and GP5 are
-BUTTON2 and BUTTON3. The MIDI TX pad is driven at 12 mA, and pressing BUTTON2
-would short it to ground; BUTTON3 would feed the receiver garbage. GP8/GP9 are
-the board's labelled UART1 pins on the header. There is no MIDI jack on the
-board: a DIN MIDI interface (opto-coupler in, 2 x 33 R out, as in
-`hardware/`) wired to D8/D9 and 3V3 should work as on the reference board, but
-has not been tested yet. USB MIDI works without any of that. With nothing
-wired, the RX pin's internal pull-up keeps the input idle; without it the pin
-would float and noise could be read as MIDI.
+**DIN MIDI is on D10/A1, not GP4/GP5 or D8/D9.** On the Fruit Jam GP4 and
+GP5 are BUTTON2 and BUTTON3; the MIDI TX pad is driven at 12 mA, and pressing
+BUTTON2 would short it to ground. D8/D9 carry the board's UART1 label, but the
+schematic wires them to the ESP32-C6's UART0 (its TXD0 reaches GP9 through
+R28, GP8 drives its RXD0). The ESP32 is reset with the codec on GP22, and its
+boot log then arrives on MIDI RX: on CP that was a random pitch bend at every
+start, see the measurements below. So MIDI uses UART1 on GP10 (D10, TX through
+the RP2350's alternate UART function) and GP41 (A1, RX -- the silkscreen
+labels A1 "TX1", the RP2350's function table says RX).
+
+There is no MIDI jack on the board: a DIN MIDI interface (opto-coupler in,
+2 x 33 R out, as in `hardware/`) wired to D10, A1, GND and 3V3 should work as on
+the reference board, but has not been tested yet. USB MIDI works without any
+of that. With nothing wired, the RX pin's internal pull-up keeps the input idle.
 
 ## The codec
 
@@ -102,31 +109,40 @@ Recorded from the headphone jack into a PC line input:
   same I2S divider offset as CM, and stay there. The engine, the clocks and the
   44.1 kHz divider set are right.
 
-  Where the bend comes from is **open**. It arrived around start-up, with a
-  different value each boot (about -133 and +105 cents). Nothing in CP sets
-  one except received MIDI, and reopening the USB MIDI port from the host did
-  not bring it back. The second time, a 5.1 kOhm pull-up was already on D9
-  (DIN MIDI RX), so a floating RX may not be the whole story. RX now has the
-  internal pull-up anyway (see above).
+  The bend came from the ESP32-C6. Its UART0 TX is wired to GP9, where DIN
+  MIDI RX was then, and the codec set-up resets it (GP22) at every start;
+  its boot log, read as MIDI at 31250 baud, decoded as a pitch bend with a
+  different value each boot (about -133, +105 and +47 cents were measured). A
+  5.1 kOhm pull-up on D9 did not stop it, as the ESP32 drives the line. DIN
+  MIDI has moved off GP8/GP9 since (see above).
 
 ## The panel
 
-Not supported on this board yet. The default panel's pins are taken on the
-Fruit Jam: GP2 (OLED SDA) is the USB-host D-, GP3 is the ESP32-C6's ACK line,
-GP11 (an encoder pin) switches the USB-host 5 V supply, and GP12-15 go to the
-HDMI connector. The instruments run without a display; the onboard buttons are
-already mapped to the three encoder switches.
+The reference panel's pins are taken on the Fruit Jam (GP2 is the USB-host
+D-, GP3 the ESP32-C6's busy line, GP11 the USB-host 5 V enable, GP12-15
+HDMI), so the variant has its own map, in `core/include/project_config.h`:
 
-The plan for a Fruit Jam panel, not implemented:
+- **OLED** on the STEMMA QT socket (I2C0, GP20/21), the same bus as the codec
+  (0x18; the SH1106 is 0x3C), at the codec's 400 kHz. A full screen then takes
+  about 60 ms to push instead of 24; the push is still paced in half tile rows
+  between audio blocks.
+- **Encoders** on the header's odd row, all next to each other: SEL on D6/D7
+  (header pins 15, 13), A on A2/A3 (23, 21), B on A4/A5 (19, 17). A PIO reaches
+  GPIO 0-31 or 16-47, not both, so SEL runs on PIO0 beside the I2S program and
+  A/B on PIO1 re-based to GPIO 16-47. If one counts the wrong way, swap its
+  two wires.
+- **Switches** stay on BUTTON1-3.
 
-- the OLED on the STEMMA QT port (I2C0, GP20/21), next to the codec at 0x18;
-  the OLED answers at 0x3C. The bus would have to run at the codec's 400 kHz,
-  not the reference board's 1 MHz;
-- the three encoders on A0-A5 (GP40-45), which needs PIO1 re-based to
-  GPIO 16-47 before the encoder programs are loaded;
-- the switches stay on BUTTON1-3.
+The header has exactly eight free signal pins -- D6, D7, D10, A1-A5. D8/D9 go
+to the ESP32-C6 (above), MOSI/MISO/SCK (GP31/28/30) are shared with it, and
+PERIPH_RST is the codec's reset; A0 (GP40) is not on the header. Two of the
+eight are MIDI and six the encoders, which is why the OLED is on the STEMMA
+QT socket rather than the header.
+
+The panel has not been tested on a Fruit Jam yet.
 
 ## Unused here
 
 HDMI, the ESP32-C6, the USB host ports, the SD card, the PSRAM and the
-NeoPixels (GP32) are not touched by any instrument.
+NeoPixels (GP32) are not touched by any instrument. The ESP32-C6 is only reset,
+as a side effect of the codec's reset.

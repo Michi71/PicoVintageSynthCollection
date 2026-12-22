@@ -42,9 +42,9 @@
 #define PICO_AUDIO_I2S_DMA_IRQ 0
 #endif
 
-Encoder g_encSel(pio1, 0, {PIN_SEL_CLK, PIN_SEL_DT}, PIN_UNUSED, NORMAL_DIR, ROTARY_CPR, false, 444);
-Encoder g_encA(pio1, 1, {PIN_PA_CLK, PIN_PA_DT}, PIN_UNUSED, NORMAL_DIR, ROTARY_CPR, false, 444);
-Encoder g_encB(pio1, 2, {PIN_PB_CLK, PIN_PB_DT}, PIN_UNUSED, NORMAL_DIR, ROTARY_CPR, false, 444);
+Encoder g_encSel(PICOFACE_ENC_SEL_PIO, PICOFACE_ENC_SEL_SM, {PIN_SEL_CLK, PIN_SEL_DT}, PIN_UNUSED, NORMAL_DIR, ROTARY_CPR, false, 444);
+Encoder g_encA(pio1, PICOFACE_ENC_A_SM, {PIN_PA_CLK, PIN_PA_DT}, PIN_UNUSED, NORMAL_DIR, ROTARY_CPR, false, 444);
+Encoder g_encB(pio1, PICOFACE_ENC_B_SM, {PIN_PB_CLK, PIN_PB_DT}, PIN_UNUSED, NORMAL_DIR, ROTARY_CPR, false, 444);
 PushButton g_btSel(PIN_SEL_SW, 50);
 PushButton g_btA(PIN_PA_SW, 50);
 PushButton g_btB(PIN_PB_SW, 50);
@@ -279,7 +279,7 @@ static void pf_boot_diag_line(const char *line)
     static int  n = 0;
     if (n == 8) { memmove(lines[0], lines[1], sizeof lines - sizeof lines[0]); n = 7; }
     snprintf(lines[n++], sizeof lines[0], "%s", line);
-    i2c_set_baudrate(i2c1, PICOFACE_OLED_I2C_HZ);
+    i2c_set_baudrate(PICOFACE_OLED_I2C, PICOFACE_OLED_I2C_HZ);
     u8g2_ClearBuffer(&g_u8g2);
     u8g2_SetFont(&g_u8g2, u8g2_font_5x7_tf);
     for (int i = 0; i < n; i++) u8g2_DrawStr(&g_u8g2, 0, 7 + 8 * i, lines[i]);
@@ -407,6 +407,13 @@ int main(void)
     g_btSel.Init();
     g_btA.Init();
     g_btB.Init();
+#ifdef PICOFACE_ENC_AB_PIO_GPIO_BASE
+    // Encoders A and B sit above GPIO 31 on this board (project_config.h).
+    // The base can only move while the PIO holds no program, so before their
+    // init(); loud on failure, as in lib/audio.
+    if (pio_set_gpio_base(pio1, PICOFACE_ENC_AB_PIO_GPIO_BASE) != PICO_OK)
+        panic("encoders: cannot set PIO1 GPIO base %d\n", PICOFACE_ENC_AB_PIO_GPIO_BASE);
+#endif
     g_encSel.init();
     g_encA.init();
     g_encB.init();
