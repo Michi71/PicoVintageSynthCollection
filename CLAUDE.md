@@ -12,8 +12,13 @@ Werkzeuge in `tools/jv_extract`, die alte „Hall nicht messbar“-These im READ
 zurückgenommen); beides auf der Hardware getestet. Die neun Release-Binaries sind
 unverändert. Davor v1.26.0 mit **PicoFaceMT** als vierzehntem Instrument und
 neuntem Release-Binary (Mellotron-artiges Tape-Keyboard, Aufnahmen von Taijiguy,
-CC BY 4.0, 7,89 MB, braucht den 16-MB-Flash; #189–#192). Nichts Ungereleastes
-auf `main`.
+CC BY 4.0, 7,89 MB, braucht den 16-MB-Flash; #189–#192).
+
+Ungereleast auf `main`: die Bauvariante `fruit_jam` für das Adafruit Fruit Jam
+(#198, Beitrag von lerstifug,
+[docs/BOARD_FRUIT_JAM.md](docs/BOARD_FRUIT_JAM.md)). Die neun Release-Binaries
+sind dadurch byte-identisch geblieben, ein Release braucht es dafür nicht.
+Michael hat das Board nicht; Panel und DIN-MIDI sind dort ungetestet.
 
 ## Sprache
 
