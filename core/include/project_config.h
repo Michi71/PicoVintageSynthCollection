@@ -10,11 +10,41 @@
 #ifndef __PROJECT_CONFIG_H__
 #define __PROJECT_CONFIG_H__
 
+// The pin map's default is the reference board's (hardware/). The Fruit Jam
+// pins are selected by PICOFACE_BOARD_FRUIT_JAM, which only that variant's
+// build passes (cmake/PicoFaceInstrument.cmake). Do not include pico.h here to
+// test the SDK's board macro instead: the host tests compile this file on the
+// desktop, where there is no SDK.
+
 // DIN MIDI on uart1, behind the opto-coupler on the board. uart0 (GPIO 0/1)
 // stays reserved for stdio, so the two never collide.
+#if defined(PICOFACE_BOARD_FRUIT_JAM)
+// Adafruit Fruit Jam. Not GP4/GP5: those are BUTTON2/BUTTON3 there. Not GP8/GP9
+// either, although the header labels them TX1/RX1: they are wired to the
+// ESP32-C6's UART0, which prints its boot log into RX every time the codec's
+// shared reset (GP22) restarts it -- read as MIDI, a random pitch bend.
+// TX is D10 (GP10, UART1 TX on the alternate function), RX is A1 (GP41, UART1
+// RX; the board's silkscreen calls it TX1, the RP2350 says RX). See
+// docs/BOARD_FRUIT_JAM.md.
+#define PIN_MIDI_RX 41
+#define PIN_MIDI_TX 10
+#else
 #define PIN_MIDI_RX 5
 #define PIN_MIDI_TX 4
+#endif
 
+// I2S audio & status LED pins. The audio library takes its I2S pins from the
+// board variant in CMakeLists.txt (PICO_AUDIO_I2S_*); the three below document
+// the wiring and must agree with it.
+#if defined(PICOFACE_BOARD_FRUIT_JAM)
+// Adafruit Fruit Jam onboard TI TLV320DAC3100 (MCLK on GP25 is not used: the
+// codec's PLL runs from BCLK). Red LED on GP29.
+#define PIN_I2S_DOUT  24
+#define PIN_I2S_BCK   26
+#define PIN_I2S_WS    27
+
+#define PIN_LED       29
+#else
 // Pimoroni Pico Audio
 //#define PIN_I2S_DOUT  9
 //#define PIN_I2S_BCK   10
@@ -26,9 +56,24 @@
 #define PIN_I2S_WS    28
 
 #define  PIN_LED	  25
+#endif
 
+#if defined(PICOFACE_BOARD_FRUIT_JAM)
+// Fruit Jam: the OLED goes on the STEMMA QT socket, I2C0 on GP20/21, which it
+// shares with the TLV320DAC3100 (0x18; the OLED is 0x3C). GP2/GP3 are the
+// USB host's D- and the ESP32-C6's busy line there. The codec is specified to
+// 400 kHz, so the bus runs at that, not at the reference board's 1 MHz.
+#define PICOFACE_OLED_I2C   i2c0
+#define PIN_OLED_SDA  20
+#define PIN_OLED_SCL  21
+#ifndef PICOFACE_OLED_I2C_HZ
+#define PICOFACE_OLED_I2C_HZ (400 * 1000)
+#endif
+#else
+#define PICOFACE_OLED_I2C   i2c1
 #define PIN_OLED_SDA  2
 #define PIN_OLED_SCL  3
+#endif
 
 // OLED bus speed. 1 MHz is Fast-mode Plus, and it is what the reference board
 // runs: the display push is paced in half tile rows of roughly 1.5 ms of I2C
@@ -71,20 +116,59 @@
 // lib/encoder/piosrc/encoder.pio, "do not need to be consecutive"), so any
 // pairing works.
 
+#if defined(PICOFACE_BOARD_FRUIT_JAM)
+// Fruit Jam: the reference pins are taken there (GP11 is the USB-host 5 V
+// enable, GP12-15 are HDMI). The header's free pins are D6, D7 and A2-A5, one
+// run of the odd-numbered row. No wiring older than this exists, so the pairs
+// are in GPIO order; turn the encoder's two wires round if it counts backwards.
+//
+// A PIO reaches either GPIO 0-31 or 16-47, never both, so the encoders are
+// split. The selector (GP6/7) runs on PIO0 next to the I2S program (8 + 22 of
+// its 32 instructions; I2S has SM0). A and B (GP42-45) run on PIO1, re-based
+// to GPIO 16-47 before its first program is loaded (picoface_main.cpp).
+#define PIN_SEL_CLK   6    // D6
+#define PIN_SEL_DT    7    // D7
+#define PIN_PA_CLK    42   // A2
+#define PIN_PA_DT     43   // A3
+#define PIN_PB_CLK    44   // A4
+#define PIN_PB_DT     45   // A5
+#define PICOFACE_ENC_SEL_PIO  pio0
+#define PICOFACE_ENC_SEL_SM   1
+#define PICOFACE_ENC_A_SM     0
+#define PICOFACE_ENC_B_SM     1
+#define PICOFACE_ENC_AB_PIO_GPIO_BASE 16
+#else
 // Selector encoder
 #define PIN_SEL_CLK   7
 #define PIN_SEL_DT    6
-#define PIN_SEL_SW    8
 
 // Param A encoder
 #define PIN_PA_CLK    11
 #define PIN_PA_DT     10
-#define PIN_PA_SW     14   // optional switch
 
 // Param B encoder
 #define PIN_PB_CLK    13
 #define PIN_PB_DT     12
+#define PICOFACE_ENC_SEL_PIO  pio1
+#define PICOFACE_ENC_SEL_SM   0
+#define PICOFACE_ENC_A_SM     1
+#define PICOFACE_ENC_B_SM     2
+#endif
+
+#if defined(PICOFACE_BOARD_FRUIT_JAM)
+// The Fruit Jam's three onboard buttons stand in for the encoder switches
+// (active low with pull-ups, as PushButton expects), so the switch-driven
+// parts of the panel -- the three-button firmware-update gesture among them --
+// work without extra wiring. BUTTON1 is also BOOT, which only matters at
+// power-up.
+#define PIN_SEL_SW    0    // BUTTON1 / BOOT
+#define PIN_PA_SW     4    // BUTTON2
+#define PIN_PB_SW     5    // BUTTON3
+#else
+#define PIN_SEL_SW    8
+#define PIN_PA_SW     14   // optional switch
 #define PIN_PB_SW     15   // optional switch
+#endif
 
 // QMI M0_TIMING values. Bit layout (see hardware/regs/qmi.h):
 //   CLKDIV  [7:0]   flash clock = clk_sys / CLKDIV

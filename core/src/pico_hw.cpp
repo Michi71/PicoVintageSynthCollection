@@ -56,7 +56,7 @@ uint8_t u8x8_byte_pico_hw_i2c(u8x8_t *u8x8, uint8_t msg, uint8_t arg_int, void *
         }
         break;
     case U8X8_MSG_BYTE_INIT:
-        i2c_init(i2c1, PICOFACE_OLED_I2C_HZ);
+        i2c_init(PICOFACE_OLED_I2C, PICOFACE_OLED_I2C_HZ);
         gpio_set_function(PIN_OLED_SDA, GPIO_FUNC_I2C);
         gpio_set_function(PIN_OLED_SCL, GPIO_FUNC_I2C);
         gpio_pull_up(PIN_OLED_SDA);
@@ -86,7 +86,7 @@ uint8_t u8x8_byte_pico_hw_i2c(u8x8_t *u8x8, uint8_t msg, uint8_t arg_int, void *
         // retry: a loose wire that comes and goes would otherwise pay the
         // timeout on every transfer forever, and a reboot is the honest cure.
         if (!s_oledDead) {
-            const int r = i2c_write_timeout_us(i2c1, u8x8_GetI2CAddress(u8x8) >> 1,
+            const int r = i2c_write_timeout_us(PICOFACE_OLED_I2C, u8x8_GetI2CAddress(u8x8) >> 1,
                                                buffer, buf_idx, false,
                                                kOledXferTimeoutUs);
             if (r < 0) {

@@ -130,7 +130,13 @@ function(picoface_add_instrument)
     # --- program metadata / stdio ---------------------------------------------
     pico_set_program_name(${PF_NAME} "${PF_PROGRAM_NAME}")
     pico_set_program_version(${PF_NAME} "${PF_VERSION}")
-    pico_enable_stdio_uart(${PF_NAME} 1)
+    # On Adafruit Fruit Jam, PICO_DEFAULT_UART is uart1, which conflicts with
+    # DIN MIDI (midi_serial.cpp owns uart1 and UART1_IRQ exclusively).
+    if(PICOFACE_BOARD STREQUAL "fruit_jam")
+        pico_enable_stdio_uart(${PF_NAME} 0)
+    else()
+        pico_enable_stdio_uart(${PF_NAME} 1)
+    endif()
     pico_enable_stdio_usb(${PF_NAME} 0)
 
     # --- link libraries ---------------------------------------------------------
@@ -154,7 +160,10 @@ function(picoface_add_instrument)
         pico_unique_id
         pico_util_buffer
         pico_multicore
-        pico_stdio_uart
+        # Not on the Fruit Jam: linking pico_stdio_uart turns stdio over UART
+        # on whatever pico_enable_stdio_uart() says, and there the default UART
+        # is uart1 on GP8/GP9 -- DIN MIDI's UART and pins (project_config.h).
+        $<$<NOT:$<STREQUAL:${PICOFACE_BOARD},fruit_jam>>:pico_stdio_uart>
         tinyusb_device
         tinyusb_board
         Audio
@@ -194,6 +203,11 @@ function(picoface_add_instrument)
         PICOFACE_USB_PID=${PF_USB_PID}
         PICOFACE_VERSION=\"${PF_VERSION}\"
     )
+    # Selects the Fruit Jam pins in project_config.h. The default board passes
+    # nothing here: its pin map is what that header says without any define.
+    if(PICOFACE_BOARD STREQUAL "fruit_jam")
+        list(APPEND _defines PICOFACE_BOARD_FRUIT_JAM=1)
+    endif()
     if(PICOFACE_BOOT_DIAG)
         list(APPEND _defines PICOFACE_BOOT_DIAG=1)
     endif()

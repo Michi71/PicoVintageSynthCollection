@@ -58,13 +58,23 @@ endif()
 #                    GP40/41/42 where a Pico has GP26/27/28. A Pico-Audio HAT on it
 #                    is driven from GP40/41/42, and PIO0 has to be re-based to
 #                    GPIO 16..47 to reach them (RP2350 PIO addresses 0-31 or 16-47).
-set(PICOFACE_BOARD "pico" CACHE STRING "Board variant: pico | rp2350b_plus_w")
+#   fruit_jam        Adafruit Fruit Jam (RP2350B): onboard TI TLV320DAC3100 DAC
+#                    with I2S on GP24 (DIN), GP26 (BCLK), GP27 (WS), I2C0 control
+#                    on GP20/21 (addr 0x18), shared reset on GP22, LED on GP29.
+set(PICOFACE_BOARD "pico" CACHE STRING "Board variant: pico | rp2350b_plus_w | fruit_jam")
+set(PICOFACE_DAC_TLV320 0)
 if(PICOFACE_BOARD STREQUAL "rp2350b_plus_w")
     set(PICO_BOARD "waveshare_rp2350b_plus_w")
     list(APPEND PICO_BOARD_HEADER_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/boards)
     set(PICOFACE_I2S_DATA_PIN 40)
     set(PICOFACE_I2S_CLOCK_PIN_BASE 41)
     set(PICOFACE_PIO_GPIO_BASE 16)
+elseif(PICOFACE_BOARD STREQUAL "fruit_jam")
+    set(PICO_BOARD "adafruit_fruit_jam")
+    set(PICOFACE_I2S_DATA_PIN 24)
+    set(PICOFACE_I2S_CLOCK_PIN_BASE 26)
+    set(PICOFACE_PIO_GPIO_BASE 0)
+    set(PICOFACE_DAC_TLV320 1)
 elseif(PICOFACE_BOARD STREQUAL "pico")
     if(NOT DEFINED PICO_BOARD)
         set(PICO_BOARD "sparkfun_promicro_rp2350")
@@ -73,7 +83,7 @@ elseif(PICOFACE_BOARD STREQUAL "pico")
     set(PICOFACE_I2S_CLOCK_PIN_BASE 27)
     set(PICOFACE_PIO_GPIO_BASE 0)
 else()
-    message(FATAL_ERROR "PICOFACE_BOARD must be 'pico' or 'rp2350b_plus_w' (got '${PICOFACE_BOARD}')")
+    message(FATAL_ERROR "PICOFACE_BOARD must be 'pico', 'rp2350b_plus_w', or 'fruit_jam' (got '${PICOFACE_BOARD}')")
 endif()
 
 # PICOFACE_BOOT_DIAG=ON builds a boot-diagnostic image: the display comes up

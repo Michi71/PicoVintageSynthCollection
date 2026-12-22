@@ -284,6 +284,23 @@ cmake -S . -B build-b -G Ninja -DCMAKE_BUILD_TYPE=Release -DPICOFACE_BOARD=rp235
 cmake --build build-b
 ```
 
+`-DPICOFACE_BOARD=fruit_jam` builds for the **Adafruit Fruit Jam**: I2S to its
+onboard TLV320DAC3100 codec, which the firmware sets up over I2C; sound
+comes from the headphone jack, the built-in speaker stays off for now. The
+panel has its own pin map there: the OLED on the STEMMA QT socket, the
+encoders on D6/D7 and A2-A5, DIN MIDI on D10/A1, and the onboard buttons as
+the encoder switches. Pins, codec set-up and the open points are in
+[docs/BOARD_FRUIT_JAM.md](docs/BOARD_FRUIT_JAM.md).
+
+```bash
+cmake -S . -B build-fruit-jam -G Ninja -DCMAKE_BUILD_TYPE=Release -DPICOFACE_BOARD=fruit_jam
+cmake --build build-fruit-jam
+```
+
+`CMakePresets.json` carries the three variants as presets (`pico`,
+`rp2350b-plus-w`, `fruit-jam`), each into its own build directory:
+`cmake --preset fruit-jam && cmake --build --preset fruit-jam`.
+
 **The splash screen names the build.** Every instrument shows a version taken
 from `git describe`, not a number typed into its `instrument.cmake`: on a
 release tag it is the release (`1.7.0`), anywhere else it says how far past that
