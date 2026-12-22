@@ -96,20 +96,18 @@ Recorded from the headphone jack into a PC line input:
 - PicoFaceCM (32 kHz): A3 and A4 at 220.9 and 441.8 Hz, +7 cents -- the
   rounding of the integer I2S clock divider at 444 MHz, exactly as expected.
   Clocks and the 32 kHz divider set are right.
-- PicoFaceCP (44.1 kHz): plays cleanly, but 6.5 % flat (A4 at 410 Hz) on
-  every note. **Open.** CP is in tune on the reference board. What is known:
-  - The engine is in tune: rendered on the host (`tools/host_tests/cp`), A3, A4
-    and A5 of the default voice are within 9 cents. The board plays the same
-    three notes lower by one constant ratio, 0.934.
-  - The codec's 44.1 kHz divider set is not a likely cause. It works out to
-    exactly BCLK / 64, one codec sample per I2S frame, and the recordings show
-    a clean tone without the sidebands that slipped samples or gaps would leave.
-  - The I2S divider rounds down, so it can only make the pitch sharp: 78 at
-    444 MHz gives 44 471 Hz, +14 cents.
-  - CP's stored settings on that board had tuning and transpose at default.
-  - One suspect is a stray pitch bend. When this was measured, DIN MIDI RX
-    (GP9) floated, and a bend received there stays in force and is not saved.
-    RX now has a pull-up; the measurement has not been repeated since.
+- PicoFaceCP (44.1 kHz): first measured 6.5 % flat on every note, then, after
+  a reflash, 7 % sharp. Both were a **pitch bend** left in force: after a
+  centred bend (E0 00 40) A3, A4 and A5 measure +14, +2 and +12 cents, the
+  same I2S divider offset as CM, and stay there. The engine, the clocks and the
+  44.1 kHz divider set are right.
+
+  Where the bend comes from is **open**. It arrived around start-up, with a
+  different value each boot (about -133 and +105 cents). Nothing in CP sets
+  one except received MIDI, and reopening the USB MIDI port from the host did
+  not bring it back. The second time, a 5.1 kOhm pull-up was already on D9
+  (DIN MIDI RX), so a floating RX may not be the whole story. RX now has the
+  internal pull-up anyway (see above).
 
 ## The panel
 
