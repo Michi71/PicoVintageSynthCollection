@@ -38,7 +38,7 @@
 ## 3. Aus der Firmware bewiesen und eingebaut
 
 ### Parametertabellen (IC25)
-Seit 26.12.2026 stehen die Werte nicht mehr im Quelltext: `tools/d5_extract/d5_make_tables.py` liest sie beim Konfigurieren aus dem lokalen IC25 nach `d5_rom_tables.h`. Die Host-Tests nehmen eigene Ersatzkurven. Die ungenutzten D-05-Kurven `kDepthCurve` und `kAmountCurve` sind entfernt.
+Seit 26.12.2026 stehen die Werte nicht mehr im Quelltext: `tools/d5_extract/d5_make_tables.py` schreibt sie beim Konfigurieren nach `d5_rom_tables.h`. `kEnvLaw`, `kKeyfollowStretch` (1 und 5 ct je Oktave) und `kLfoRateInc` werden berechnet und treffen das ROM exakt, bis auf den letzten LFO-Wert (+1, 0,006 %). Die übrigen sieben stehen in V2.22 an denselben Adressen wie in IC25 und werden dort gelesen; fehlt eine in einer anderen Version, tritt mit Warnung eine Näherungskurve ein. IC25 braucht der Build nicht. Die Host-Tests laufen auf den Näherungskurven. Die ungenutzten D-05-Kurven `kDepthCurve` und `kAmountCurve` sind entfernt.
 | Tabelle | Bedeutung | Status |
 |---|---|---|
 | `0x008C` | Zeitgesetz `law[0]=1`, sonst `floor(8·log2(103/d))` | byte-exakt in `kEnvLaw` |

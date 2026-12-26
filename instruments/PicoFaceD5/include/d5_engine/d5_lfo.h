@@ -49,8 +49,8 @@ inline constexpr float kTickHz = 6.0e6f / 6.0f / 10240.0f;
 // Panel 0..100 to Hz, the firmware's own law end to end: the tick engine
 // subtracts table 0x0213[2k] from a 16-bit phase per tick, so a cycle
 // takes 65536 / T[k] ticks and the rate is T[k] / 65536 * kTickHz. The
-// table is kLfoRateInc in d5_rom_tables.h (IC25 0x0213, 101 words,
-// within 1 of 16 * 2^(k/10)); panel 100 runs at 16383 / 65536 * 97.66 =
+// table is kLfoRateInc in d5_rom_tables.h, computed as 16 * 2^(k/10)
+// (IC25 0x0213 holds the same); panel 100 runs at 16384 / 65536 * 97.66 =
 // 24.41 Hz. Roland's D-50 VST plays 25.0 Hz there (an idealised 100-Hz
 // tick), the D-05 remake's table tops out at 27.98 Hz (a 112-Hz tick) --
 // the hardware timer of the D-50 itself decides between them.
