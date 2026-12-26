@@ -49,6 +49,10 @@ audible() {
 # --- the tests --------------------------------------------------------------
 # Each is a function; a non-zero return anywhere in it fails the test.
 
+t_rom_guard() {                                             # needs git and python3
+    (cd "$HERE/../.." && python3 tools/rom_guard/rom_guard.py --self-test \
+        && python3 tools/rom_guard/rom_guard.py)
+}
 t_veeprom()  { "$HERE/veeprom/build_veeprom.sh"; }          # builds and runs
 t_d5()       { "$HERE/d5/build_d5.sh"; }                    # builds and runs three
 t_dx_sysex() { "$HERE/dx_sysex/build_dx_sysex.sh"; }        # builds and runs
@@ -115,7 +119,7 @@ t_mt_ui() {
         && "$HERE/mt/mt_ui_shots" "$HERE/mt/out" && frames_ok "$HERE/mt/out"
 }
 
-ALL="veeprom d5 dx_sysex yc_sysex m1_sysex ob j6_ui yc ui_kit md_ui cm_ui vs cp_render mt_render mt_ui"
+ALL="rom_guard veeprom d5 dx_sysex yc_sysex m1_sysex ob j6_ui yc ui_kit md_ui cm_ui vs cp_render mt_render mt_ui"
 
 # --- runner -----------------------------------------------------------------
 

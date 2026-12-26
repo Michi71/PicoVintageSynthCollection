@@ -12,8 +12,37 @@ on:
   workflow_dispatch:
 
 jobs:
+  # No ROMs, recordings or other third-party data (tools/rom_guard). Everything
+  # that uploads firmware waits for it.
+  rom-guard:
+    name: ROM guard
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Check the rules and all tracked files
+        run: |
+          python3 tools/rom_guard/rom_guard.py --self-test
+          python3 tools/rom_guard/rom_guard.py
+
+      # A file one commit adds and the next deletes is in the history all the
+      # same. BASE is empty on tags and manual runs, all zeros on a new branch.
+      - name: Check each new commit
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = branch ] && [[ "$BASE" == *[!0]* ]] \
+              && git cat-file -e "$BASE^{commit}"; then
+            python3 tools/rom_guard/rom_guard.py --commits "$BASE..HEAD"
+          fi
+
   build:
     name: Build ${{ matrix.instrument }}
+    needs: rom-guard
     runs-on: ubuntu-22.04
     strategy:
       fail-fast: false
@@ -98,6 +127,7 @@ jobs:
   # are the default board's.
   build-fruit-jam:
     name: Build Fruit Jam variant
+    needs: rom-guard
     if: ${{ !startsWith(github.ref, 'refs/tags/') }}
     runs-on: ubuntu-22.04
 
@@ -186,7 +216,7 @@ jobs:
 
   release:
     name: Publish GitHub Release
-    needs: [build, host-tests]
+    needs: [rom-guard, build, host-tests]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-22.04
     permissions:
@@ -197,8 +227,19 @@ jobs:
       - name: Download artifacts
         uses: actions/download-artifact@v8
         with:
+          pattern: '*-firmware'
           path: artifacts
           merge-multiple: true
+
+      # Exactly the instruments that build without a ROM set. One that is not
+      # listed here must not reach a release by way of the matrix alone.
+      - name: Check the file list
+        run: |
+          for i in YC CP J6 MD SM DX OB VS MT; do
+            for ext in bin elf elf.map uf2; do echo "PicoFace$i.$ext"; done
+          done | sort > expected.txt
+          (cd artifacts && find . -type f | sed 's|^\./||' | sort) > found.txt
+          diff expected.txt found.txt
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3

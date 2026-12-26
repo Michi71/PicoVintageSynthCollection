@@ -1,0 +1,67 @@
+# Files rom_guard.py accepts although they look like data: path, then the git
+# blob id it is pinned to. After a deliberate change, replace the id with the
+# one from `git hash-object <file>`. Without an id any content passes; that is
+# for documents and drawings that change often. No spaces in paths.
+
+# Sample sets, see tools/cp_sampleprep and tools/mt_sampleprep
+instruments/PicoFaceCP/include/CPData.h 77ae4eb58e0c92065455fc06953c540ddfa17187
+instruments/PicoFaceCP/include/ClvData.h bd754826bbc4792ed8472aeed3f0f0ba65650379
+instruments/PicoFaceCP/include/PnoData.h b37bf9c5f1e854b81f45228334fe571545b1240b
+instruments/PicoFaceCP/include/Rd_IIData.h bd0d114fbd74ea4ec3d9f28250c7ad196d0cd235
+instruments/PicoFaceCP/include/WrData.h 6e8291d534a87aa5b434e6a3e600a3ceedd01af2
+instruments/PicoFaceCP/include/mdaEPianoData.h 0c65ae3de4951fe0a61dd597faef7757b29fb476
+instruments/PicoFaceMT/src/data/mello_gc3_brass.cpp d6a65f471d21062034444efe6d3acffdeec954a1
+instruments/PicoFaceMT/src/data/mello_m300a_violins.cpp 36accd8d8b5c9d950c24ca3dd3da7a9e51eba009
+instruments/PicoFaceMT/src/data/mello_m300b_violin.cpp cf68ebf72006bd3cded0c07e859c08d42600ac18
+instruments/PicoFaceMT/src/data/mello_m400_cello.cpp 832f468047cbaed8e996516f8fba306fb569e0d4
+instruments/PicoFaceMT/src/data/mello_m400_cmb_choir.cpp 0f5b7e2e6774911f1c4e270e486ce222c9061083
+instruments/PicoFaceMT/src/data/mello_m400_string_section.cpp 131c07f614d30e82af0835d0c55ae3e885028272
+instruments/PicoFaceMT/src/data/mello_m400_woodwind2.cpp 04fd758cbf292d142b876c6676c221c6f441c2fe
+instruments/PicoFaceMT/src/data/mello_mkii_3_violins.cpp 8336dcab2106b75db625c7764c2c8ab55ca66df4
+instruments/PicoFaceMT/src/data/mello_mkii_brass.cpp 36349255e6d659a7a8e3ba890e4e305b270fdf4a
+instruments/PicoFaceMT/src/data/mello_mkii_flute.cpp fa5d548110bb6cfba34f1b2132d60838aedde9db
+
+# Tables and presets
+instruments/PicoFaceDX/include/dx_engine/RDX_Constants.h 5dbbd8f92e10940bdab1b7001f1d1996a77f6257
+instruments/PicoFaceDX/src/presets.cpp f668b02ede7cfa62857e7c55363b7c58e3f732fd
+instruments/PicoFaceOB/include/ob_presets.h d6338a18bd3ebac817a952e8c3539bb2386c32f3
+instruments/PicoFaceOB/include/obxf/BlepData.h 84aadbe1092a410c4e27533fb4a660d262f5a2ac
+instruments/PicoFaceYC/include/yc_engine/yc_lut_data.h 5d5e23f7e9e519c8abc4e5dba0a50f7805316f79
+tools/jv_extract/jv_calibration.h 49239f14654074b9e46d2c629e810f6c524e8987
+tools/rd_extract/rd_chip_tables.bin.xz ea64dec183730ee2bde518f9c4da930a06feb625
+tools/vs_data/vs_wave_harmonics.txt a8e48bb3eefbae4ca2d8dc410ec5adc9244358ef
+
+# MIDI files
+tools/d5_midi/PicoFaceD5-Demo.mid 0d10b4259b8fef3770fb10e438302aaacb35793e
+tools/rd_midi/Shine-On.mid 01faa05123bc53e828017384bb047b28e879e155
+tools/rd_midi/input.mid cea90db29c82d1d382559a4e7e32e9b364028955
+tools/rd_midi/input_keys.mid d8f5993a93e63c8d8dc67286590160241d0d2c29
+tools/rd_midi/shineon.mid df58bbca6ed4cac579159dbe795cc70444169fa5
+tools/rd_midi/test.mid c08a9027338abdf0bb1ac212fcfe1ca47f8941a2
+
+# Documents, drawings and pictures
+hardware/FrontBoard/FrontBoard.kicad_pcb
+hardware/MainBoard/MainBoard.kicad_pcb
+hardware/PicoVintageSynthCollection/PicoFace-schematic.pdf
+hardware/PicoVintageSynthCollection/front_board.kicad_sch
+hardware/PicoVintageSynthCollection/main_board.kicad_sch
+hardware/Panel/panel_10hp.cdr
+hardware/Panel/panel_10hp.svg
+hardware/render/Assembly-exploded.jpg
+hardware/render/Assembly-iso.jpg
+hardware/render/Assembly-profile.jpg
+hardware/render/FrontBoard-back.jpg
+hardware/render/FrontBoard-front.jpg
+hardware/render/MainBoard-back.jpg
+hardware/render/MainBoard-front.jpg
+hardware/render/MainBoard-pogo.jpg
+img/picofacecp.png
+img/picofacedx.png
+img/picofacerd.png
+img/picofacesm.png
+img/ui_kit.png
+img/ui_md.png
+instruments/PicoFaceD5/doc/PROJEKTSTAND.md
+instruments/PicoFaceRD/doc/hardware/stripboard_base.svg
+instruments/PicoFaceRD/doc/hardware/stripboard_ui.svg
+tools/jv_extract/README.md

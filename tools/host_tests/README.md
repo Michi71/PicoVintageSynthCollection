@@ -25,6 +25,7 @@ panel frames, so a GUI change can be looked at from the PR without a board.
 
 | Directory | Needs | What it does |
 |---|---|---|
+| [`../rom_guard/`](../rom_guard/README.md) | nothing | `rom_guard` in `run_all.sh`: the rules that keep ROMs and recordings out of the repository, and all tracked files checked against them. |
 | [`veeprom/`](veeprom/) | nothing | unit test of the core's virtual EEPROM: wear levelling, CRC, oversize rejection, 1000 saves. Prints PASS/FAIL per case. This one covers `core/`, not an instrument. |
 | [`yc/`](yc/) | nothing | renders a chord through the YC organ engine to a stereo WAV next to the binary and pins: finite and audible, rotary FAST tells left from right, rotary OFF is mono bit for bit, pitch bend ±2 semitones on the cached increments with an exact return to centre, expression and channel volume in the master gain. Prints pass/FAIL per case. |
 | [`d5/`](d5/) | nothing | pins two D-50 laws read from the firmware: the PCM pitch (every sample advances at f/250 words per output sample) with synthetic cycles, and the TVF base cutoff (2 × panel + 54 chip units, capped by the pitch) through the harmonic profile of a sawtooth. Prints pass/FAIL per case. |
