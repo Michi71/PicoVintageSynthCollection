@@ -41,9 +41,11 @@ The parameter tables are read from the ROM set on every configure
 (`tools/d5_extract/d5_make_tables.py`) and are not in this repository. They are
 known from IC25, the uPD78312G-022 that MAME lists with firmware 2.10 to 2.22;
 older machines have a uPD78312G-017, of which no dump is known. Each table is
-checked, so a set that does not match is noticed. Without IC25 the tool looks
-for the same tables in the program EPROM; if one is in neither, the configure
-step warns and leaves the instrument out. What a set contains:
+checked, so a set that does not match is noticed. The V2.22
+program EPROM holds seven of the ten at the same addresses; `kEnvLaw`,
+`kKeyfollowStretch` and `kLfoRateInc` are only in IC25, so a V2.22 set needs
+it. If a table is missing, the configure step warns and leaves the instrument
+out. What a set contains:
 
 ```bash
 python3 tools/d5_extract/d5_make_tables.py --report instruments/PicoFaceD5/roms
