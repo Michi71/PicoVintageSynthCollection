@@ -13,6 +13,7 @@ void D5_Controller::onEncoderSel(int8_t delta) {
     if (!delta) return;
     page_ = (page_ + delta) % kPageCount;
     if (page_ < 0) page_ += kPageCount;
+    dropAllAsked_ = false;
 }
 
 void D5_Controller::onEncoderA(int8_t delta) {
@@ -99,6 +100,7 @@ const char* D5_Controller::pageName() const {
         case kPageEqHigh:    return "EQ High";
         case kPageEqQ:       return "EQ Q";
         case kPageTune: return "Tune";
+        case kPageMemory: return "Memory";
         case kPageDiag: return "Diag";
         case kPagePatch:
         default:        return "Patch";
@@ -115,6 +117,43 @@ void D5_Controller::patchNumber(char* out, size_t n) const {
         snprintf(out, n, "%d-%d", bridge_.patch() / 64 + 1, bridge_.patch() % 64 + 1);
     else
         snprintf(out, n, "%d", bridge_.patch() + 1);
+}
+
+void D5_Controller::onHoldA(uint32_t) {
+    if (page_ != kPageMemory) return;
+    dropAllAsked_ = false;
+    bridge_.dropReceived(bridge_.patch());
+}
+
+void D5_Controller::onHoldB(uint32_t nowMs) {
+    if (page_ != kPageMemory || bridge_.receivedPatchCount() == 0) return;
+    if (dropAllArmed(nowMs)) {
+        dropAllAsked_ = false;
+        bridge_.dropAllReceived();
+    } else {
+        dropAllAsked_ = true;
+        dropAllAskedMs_ = nowMs;
+    }
+}
+
+void D5_Controller::memoryRows(char (&rows)[kMemoryRows][22], uint32_t nowMs) const {
+    const D5_PatchStore& st = bridge_.store();
+    snprintf(rows[0], sizeof rows[0], "Received %d/%d", st.used(), D5_PatchStore::kSlots);
+    snprintf(rows[1], sizeof rows[1], "%s", st.failed() ? "Flash write failed"
+                                          : st.dirty()  ? "Not saved yet"
+                                          : st.used()   ? "Saved"
+                                                        : "Nothing stored");
+    char num[8];
+    patchNumber(num, sizeof num);
+    if (bridge_.patchIsReceived(bridge_.patch()))
+        snprintf(rows[2], sizeof rows[2], "Hold A: reset %s", num);
+    else
+        snprintf(rows[2], sizeof rows[2], "%s is built in", num);
+    if (st.used() == 0)
+        rows[3][0] = 0;
+    else
+        snprintf(rows[3], sizeof rows[3], "%s", dropAllArmed(nowMs) ? "Sure? Hold B again"
+                                                                    : "Hold B: reset all");
 }
 
 // The two encoders, each as one value the kit can lay out. Normalisation is

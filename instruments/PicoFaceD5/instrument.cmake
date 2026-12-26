@@ -143,6 +143,7 @@ picoface_add_instrument(
         src/D5_Bridge.cpp
         src/D5_Controller.cpp
         src/D5_Midi.cpp
+        src/D5_PatchStore.cpp
         ${_d5_blob_s}
 
     INCLUDE_DIRS

@@ -43,6 +43,7 @@ public:
     void        patchNumber(char* out, size_t n) const;   // "2-37", or "12" with one bank
     const char* patchName() const;
     bool        isDiagPage()  const { return page_ == kPageDiag; }
+    bool        isMemoryPage() const { return page_ == kPageMemory; }
     const char* patchStructure() const;  // second line under the patch name
 
     int  pageIndex() const { return page_; }
@@ -50,6 +51,15 @@ public:
 
     void exportSettings(D5SettingsV2& s) const;
     void importSettings(const D5SettingsV2& s);
+
+    // Memory page: the received patches. Holding PARAM A puts the current
+    // patch back to the built-in one, holding PARAM B all of them -- the
+    // second only after being asked again, since it can cost a whole bank.
+    void onHoldA(uint32_t nowMs);
+    void onHoldB(uint32_t nowMs);
+    // Four rows of up to 21 characters.
+    static constexpr int kMemoryRows = 4;
+    void memoryRows(char (&rows)[kMemoryRows][22], uint32_t nowMs) const;
 
     int midiChannel() const { return midiCh_; }
 
@@ -67,11 +77,18 @@ private:
         kPageEqHigh,      // high freq      | high gain      (c39/c41)
         kPageEqQ,         // high Q         | -              (c40)
         kPageTune,        // master tune    | MIDI channel
+        kPageMemory,      // received patches: count, saved or not, back to built-in
         kPageDiag,        // CPU, underruns, voices - drawn through kit::diagnostics
         kPageCount
     };
 
+    bool dropAllArmed(uint32_t nowMs) const {
+        return dropAllAsked_ && (nowMs - dropAllAskedMs_) < 5000u;
+    }
+
     D5_Bridge& bridge_;
+    bool dropAllAsked_ = false;
+    uint32_t dropAllAskedMs_ = 0;
     int page_ = kPagePatch;
     int volume_ = 80;
     int voices_ = 8;

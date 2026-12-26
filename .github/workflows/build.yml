@@ -211,6 +211,7 @@ jobs:
             tools/host_tests/_out/*.log
             tools/host_tests/ui/out/*.pbm
             tools/host_tests/md/out/*.pbm
+            tools/host_tests/d5_store/out/*.pbm
             tools/host_tests/vs/out/*.pbm
           if-no-files-found: ignore
 

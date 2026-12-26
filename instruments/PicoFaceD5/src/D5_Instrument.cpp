@@ -44,6 +44,8 @@ public:
     // ever lowered the cap would ratchet down to the floor after one overload
     // and stay there. Recovery happens in uiTick().
     void onAudioUnderrun() override {
+        // One that a patch write caused says nothing about the load.
+        if (g_i2s_underrun_count == storeUnderrun_) return;
         const int n = bridge_.voiceLimit();
         if (n > kVoiceFloor) bridge_.setVoiceLimit(n - 1);
     }
@@ -82,6 +84,7 @@ public:
     void uiInit(picoface::ui::Display& d) override { draw(d); }
 
     void uiTick(picoface::ui::Display& d, const picoface::ui::InputState& in) override {
+        using picoface::ui::Button;
         using picoface::ui::Encoder;
         const int8_t ds = in.delta(Encoder::Sel);
         const int8_t da = in.delta(Encoder::ParamA);
@@ -98,6 +101,16 @@ public:
             bridge_.setVoiceLimit(bridge_.voiceLimit() + 1);
             lastUnderrunMs_ = in.nowMs;
             dirty_ = true;
+        }
+
+        storeReceived(in.nowMs);
+
+        // Holding one of the two alone: all three together is the core's way
+        // into the bootloader.
+        const bool a = in.down(Button::ParamA), b = in.down(Button::ParamB);
+        if (!in.down(Button::Sel) && a != b) {
+            if (in.longPress(Button::ParamA)) { controller_.onHoldA(in.nowMs); dirty_ = true; }
+            if (in.longPress(Button::ParamB)) { controller_.onHoldB(in.nowMs); dirty_ = true; }
         }
 
         if (ds) { controller_.onEncoderSel(ds); dirty_ = true; }
@@ -135,6 +148,27 @@ public:
     }
 
 private:
+    // The flash copy of the received patches. Written once nothing has
+    // arrived for a while and nothing sounds, one sector per tick: each one
+    // stops the CPU for some 50 ms, and a key pressed in between is answered
+    // before the next.
+    void storeReceived(uint32_t nowMs) {
+        const D5_PatchStore& store = bridge_.store();
+        if (store.revision() != storeRevision_) {
+            storeRevision_ = store.revision();
+            storeChangedMs_ = nowMs;
+        }
+        if (!store.dirty() || store.failed() || !bridge_.quiet() ||
+            (nowMs - storeChangedMs_) <= kStoreDelayMs) return;
+        if (bridge_.storeStep()) {
+            if (g_i2s_underrun_count != lastUnderrun_) {
+                lastUnderrun_ = g_i2s_underrun_count;
+                storeUnderrun_ = lastUnderrun_;
+            }
+        }
+        if (!store.dirty() || store.failed()) dirty_ = true;   // the Memory page says so
+    }
+
     void draw(picoface::ui::Display& d, uint32_t nowMs = 0) {
         namespace kit = picoface::ui::kit;
         marquee_ = false;
@@ -166,6 +200,16 @@ private:
         }
 
 
+        if (controller_.isMemoryPage()) {
+            char text[D5_Controller::kMemoryRows][22];
+            const char* rows[D5_Controller::kMemoryRows];
+            controller_.memoryRows(text, nowMs);
+            for (int i = 0; i < D5_Controller::kMemoryRows; ++i) rows[i] = text[i];
+            kit::diagnostics(d, controller_.pageName(), rows, D5_Controller::kMemoryRows);
+            d.flush();
+            return;
+        }
+
         const D5_Controller::Value a = controller_.valueA();
         const D5_Controller::Value b = controller_.valueB();
 
@@ -191,6 +235,7 @@ private:
     }
 
     static constexpr int kVoiceFloor = 2;
+    static constexpr uint32_t kStoreDelayMs = 1500;
     int benchPct_ = 0;
     uint8_t bankSel_ = 0;          // CC0, pending on the next program change
 
@@ -203,6 +248,9 @@ private:
     uint32_t lastMarqueeMs_ = 0;
     uint32_t lastUnderrun_ = 0;
     uint32_t lastUnderrunMs_ = 0;
+    uint32_t storeRevision_ = 0;
+    uint32_t storeChangedMs_ = 0;
+    uint32_t storeUnderrun_ = 0;     // underrun count right after a patch write
 };
 
 } // namespace
