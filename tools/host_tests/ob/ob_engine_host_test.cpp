@@ -12,9 +12,12 @@
 //   4. the modulation lever ADDS vibrato on top of a programmed depth of 0
 //   5. every factory preset renders finite, bounded samples
 //   6. applyPreset() leaves the bend range switch alone
+//   7. randomisation: bounds, what is off stays off, undo, and that variations
+//      of the factory bank stay audible
 // Afterwards it renders a short '32 Rez Bass phrase to a WAV for audition.
 
 #include "OB_Engine.h"
+#include "OB_Vary.h"
 
 #include <vector>
 #include <string>
@@ -343,6 +346,92 @@ int main(int argc, char** argv)
         eng.setParam(OB_BEND_RANGE, 1.f);
         eng.applyPreset(0);
         CHECK(eng.getParam(OB_BEND_RANGE) == 1.f, "Bend-Range ueberlebt den Preset-Wechsel");
+    }
+
+    // --- 7a. the mutation rules ------------------------------------------
+    {
+        uint32_t rng = 1;
+        float out[OB_PARAM_COUNT];
+        bool bounded = true, fixed = true, offStaysOff = true, whole = true, same = true;
+        bool moved[OB_PARAM_COUNT] = {};
+        for (int p = 0; p < OB_NPRESETS; ++p) {
+            const float* in = obPresets[p].value;
+            obVary(in, out, 0.f, rng);
+            for (int i = 0; i < OB_PARAM_COUNT; ++i) same &= std::fabs(out[i] - in[i]) < 1e-6f;
+            for (int k = 0; k < 20; ++k) {
+                obVary(in, out, 0.5f, rng);
+                for (int i = 0; i < OB_PARAM_COUNT; ++i) {
+                    const ObParamDesc& d = obParams[i];
+                    const float amount = d.amount * 0.005f;
+                    moved[i] |= out[i] != in[i];
+                    bounded &= out[i] >= 0.f && out[i] <= 1.f;
+                    if (d.vary == OBV_SLIDE || d.vary == OBV_SCALE)
+                        bounded &= std::fabs(out[i] - in[i]) <= amount + 1e-5f;
+                    if (d.vary == OBV_FIXED) fixed &= out[i] == in[i];
+                    const float off = i == OB_ENV_TO_PITCH ? 0.5f : 0.f;
+                    if (d.vary == OBV_SCALE && in[i] == off) offStaysOff &= out[i] == off;
+                }
+                const float semis = (out[OB_OSC2_PITCH] - in[OB_OSC2_PITCH]) * 48.f;
+                whole &= std::fabs(semis) < 0.51f || std::fabs(semis) > 4.4f;
+            }
+        }
+        bool all = true;
+        for (int i = 0; i < OB_PARAM_COUNT; ++i) all &= moved[i] == (obParams[i].vary != OBV_FIXED);
+        CHECK(same, "depth 0 returns the sound unchanged");
+        CHECK(bounded, "every step stays within amount x depth and 0..1");
+        CHECK(fixed && all, "fixed parameters never move, all others do");
+        CHECK(offStaysOff, "what is off stays off");
+        CHECK(whole, "oscillator 2 moves by fourths, fifths and octaves only");
+    }
+
+    // --- 7b. undo ----------------------------------------------------------
+    {
+        OB_Engine eng;
+        eng.init(kSampleRate);
+        eng.applyPreset(100);
+        eng.setParam(OB_BEND_RANGE, 1.f);
+        float start[OB_PARAM_COUNT];
+        for (uint8_t i = 0; i < OB_PARAM_COUNT; ++i) start[i] = eng.getParam(i);
+        for (uint32_t k = 0; k < 50; ++k) {
+            if (k & 1) eng.vary(0.5f, k * 977u); else eng.reroll(k * 977u);
+        }
+        CHECK(eng.getParam(OB_BEND_RANGE) == 1.f, "randomising leaves the bend range alone");
+        int steps = 0;
+        while (eng.undoRandom()) steps++;
+        bool back = true;
+        for (uint8_t i = 0; i < OB_PARAM_COUNT; ++i) back &= eng.getParam(i) == start[i];
+        CHECK(back && steps == 16, "50 rolls, %d undo steps, back at the starting sound", steps);
+        eng.vary(0.5f, 1);
+        eng.applyPreset(3);
+        CHECK(!eng.undoRandom(), "a preset clears the undo steps");
+    }
+
+    // --- 7c. results are sounds: finite, and rarely silent ------------------
+    {
+        int silent[2] = {}, total = 0;
+        bool finite = true;
+        for (int p = 0; p < OB_NPRESETS; p += 3, ++total) {
+            for (int mode = 0; mode < 2; ++mode) {
+                OB_Engine eng;
+                eng.init(kSampleRate);
+                eng.applyPreset(p);
+                if (mode == 0) eng.vary(0.25f, (uint32_t)p); else eng.reroll((uint32_t)p);
+                discard(eng, 0.1f);
+                eng.noteOn(48, 100);
+                eng.noteOn(60, 100);
+                std::vector<float> v;
+                render(eng, v, 1.f);
+                float peak = 0.f;
+                for (float s : v) {
+                    finite &= std::isfinite(s);
+                    peak = std::max(peak, std::fabs(s));
+                }
+                if (peak < 0.01f) silent[mode]++;
+            }
+        }
+        CHECK(finite && silent[0] * 20 < total && silent[1] * 10 < total,
+              "peak below -40 dB: %d of %d variations at 25 %%, %d of %d full randoms",
+              silent[0], total, silent[1], total);
     }
 
     // --- WAV demo: '32 Rez Bass phrase ------------------------------------

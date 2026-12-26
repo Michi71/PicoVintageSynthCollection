@@ -13,6 +13,8 @@
 
 #include "picoface/ui_kit.h"
 
+#include "hardware/timer.h"   // time_us_32, entropy for the randomiser
+
 #include "audio_i2s.h"   // g_i2s_underrun_count, for the diagnostics page
 
 #include "OB_Engine.h"
@@ -26,8 +28,17 @@ using picoface::ui::InputState;
 
 namespace {
 
-const char* const kMenuEntries[]   = {"Presets", "System", "<< BACK"};
+const char* const kMenuEntries[]   = {"Presets", "Randomize", "System", "<< BACK"};
 const char* const kSystemEntries[] = {"About", "CPU Load", "<< BACK"};
+
+// The Randomize screen. Three of its rows show a state, so their text is
+// rebuilt whenever something changed; the list only holds the pointers.
+enum RandomizeRow : int { kRowVary, kRowUndo, kRowDepth, kRowFull, kRowCc, kRowBack, kRowCount };
+char kUndoRow[20], kDepthRow[20], kCcRow[20];
+const char* const kRandomizeEntries[kRowCount] = {
+    "Vary sound", kUndoRow, kDepthRow, "Full random", kCcRow, "<< BACK"};
+
+constexpr int kDepthStep = 5;     // percent per detent of PARAM A
 
 constexpr uint32_t kMenuIdleMs  = 5000;
 constexpr uint32_t kMinRedrawMs = 33;
@@ -91,7 +102,12 @@ void OB_Ui::go(Screen next, uint32_t nowMs)
 
     if (next == Screen::Menu)
     {
-        list_.open(kMenuEntries, 3);
+        list_.open(kMenuEntries, 4);
+    }
+    else if (next == Screen::Randomize)
+    {
+        fillRandomizeRows();
+        list_.open(kRandomizeEntries, kRowCount);
     }
     else if (next == Screen::System)
     {
@@ -146,6 +162,53 @@ void OB_Ui::edit(uint8_t paramId, int8_t delta)
     ipc_send_ob_param(paramId, v);
 }
 
+void OB_Ui::fillRandomizeRows()
+{
+    snprintf(kUndoRow, sizeof kUndoRow, "Undo (%d)", engine_.undoCount());
+    snprintf(kDepthRow, sizeof kDepthRow, "Depth %d%%", (int)depthPct_);
+    snprintf(kCcRow, sizeof kCcRow, "MIDI CC31 %s", ccOn_ ? "On" : "Off");
+}
+
+// The list stays open while the player listens: "Vary sound" can be pressed
+// again and again, and Undo is one detent below it. PARAM A sets the depth
+// from any row.
+void OB_Ui::tickRandomize(const InputState& in)
+{
+    if (const int8_t dA = in.delta(Encoder::ParamA))
+    {
+        int p = (int)depthPct_ + dA * kDepthStep;
+        if (p < kDepthStep) p = kDepthStep;
+        if (p > 100) p = 100;
+        depthPct_ = (uint8_t)p;
+    }
+
+    // Straight to the engine rather than through the ring, like a preset.
+    switch (list_.update(in))
+    {
+    case kRowVary: engine_.vary((float)depthPct_ * 0.01f, time_us_32()); break;
+    case kRowUndo: engine_.undoRandom(); break;
+    case kRowDepth:
+        // For whoever presses the row instead of turning PARAM A.
+        depthPct_ = depthPct_ < 10 ? 10 : depthPct_ < 25 ? 25 : depthPct_ < 50 ? 50
+                  : depthPct_ < 100 ? 100 : 10;
+        break;
+    case kRowFull: engine_.reroll(time_us_32()); break;
+    case kRowCc:   ccOn_ = !ccOn_; break;
+    case kRowBack: go(Screen::Menu, in.nowMs); break;
+    default: break;
+    }
+}
+
+void OB_Ui::randomCc(uint8_t value, uint32_t entropy)
+{
+    const bool high = value >= 64;
+    const bool edge = high && !ccHigh_;
+    ccHigh_ = high;
+    if (!ccOn_ || !edge) return;
+    engine_.vary((float)depthPct_ * 0.01f, entropy);
+    dirty_ = true;
+}
+
 void OB_Ui::tick(Display& d, const InputState& in)
 {
     const bool anyInput = in.delta(Encoder::Sel) || in.delta(Encoder::ParamA) ||
@@ -184,10 +247,16 @@ void OB_Ui::tick(Display& d, const InputState& in)
     {
         const int sel = list_.update(in);
         if (sel == 0)      go(Screen::Presets, in.nowMs);
-        else if (sel == 1) go(Screen::System, in.nowMs);
-        else if (sel == 2) go(Screen::Panel, in.nowMs);
+        else if (sel == 1) go(Screen::Randomize, in.nowMs);
+        else if (sel == 2) go(Screen::System, in.nowMs);
+        else if (sel == 3) go(Screen::Panel, in.nowMs);
         break;
     }
+
+    case Screen::Randomize:
+        // No idle timeout below: the player is at the keys, judging the result.
+        tickRandomize(in);
+        break;
 
     case Screen::Presets:
     {
@@ -277,6 +346,10 @@ void OB_Ui::draw(Display& d)
     case Screen::Presets: list_.draw(d, "PRESET"); break;
     // the category name as title, so you know where you are
     case Screen::PresetList: list_.draw(d, obPresetCategories[catCursor_].name); break;
+    case Screen::Randomize:
+        fillRandomizeRows();
+        list_.draw(d, "RANDOMIZE");
+        break;
     case Screen::System:  list_.draw(d, "SYSTEM"); break;
     case Screen::About:   drawAbout(d);            break;
     case Screen::CpuLoad: drawCpuLoad(d);          break;

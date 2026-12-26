@@ -73,6 +73,13 @@ t_md_ui() {
         && "$HERE/md/md_ui_shots" "$HERE/md/out" && frames_ok "$HERE/md/out"
 }
 
+# PicoFaceOB's Randomize screen through the real instrument, from encoder and
+# CC 31 to the settings record. Needs the u8g2 archive as well.
+t_ob_ui() {
+    "$HERE/ob/build_ob_ui.sh" && mkdir -p "$HERE/ob/out" \
+        && "$HERE/ob/ob_ui_test" "$HERE/ob/out" && frames_ok "$HERE/ob/out"
+}
+
 # PicoFaceCM: the real CM_Controller on a stand-in for the module (the engine needs a
 # ROM set), drawn with the firmware's own page code. Needs the u8g2 archive as well.
 t_cm_ui() {
@@ -126,7 +133,7 @@ t_mt_ui() {
         && "$HERE/mt/mt_ui_shots" "$HERE/mt/out" && frames_ok "$HERE/mt/out"
 }
 
-ALL="rom_guard veeprom d5 dx_sysex yc_sysex m1_sysex ob j6_ui yc ui_kit md_ui cm_ui d5_store vs cp_render mt_render mt_ui"
+ALL="rom_guard veeprom d5 dx_sysex yc_sysex m1_sysex ob j6_ui yc ui_kit md_ui ob_ui cm_ui d5_store vs cp_render mt_render mt_ui"
 
 # --- runner -----------------------------------------------------------------
 

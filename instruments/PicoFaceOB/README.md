@@ -80,6 +80,46 @@ pointers); preset data is only touched on load, never in the render path.
 Reachable under Menu -> Presets -> category. One patch ("Dreaming Anew")
 drives the engine hot enough to clip at the DAC - upstream does the same.
 
+## Randomize
+
+Menu -> Randomize ([#12](https://github.com/Michi71/PicoVintageSynthCollection/issues/12)).
+The screen stays open until you leave it, so you can keep playing and press again.
+
+| Row | What it does |
+|---|---|
+| Vary sound | a bounded mutation of the current sound; pressing again varies the result further |
+| Undo (n) | takes back the last roll, n are left |
+| Depth 25% | how far "Vary sound" goes: PARAM A turns it from any row (5..100 %), pressing the row steps through 10/25/50/100 |
+| Full random | a new sound: oscillators, filter with its envelope, amp envelope and LFO each taken whole from a different factory patch |
+| MIDI CC31 Off | lets CC 31 trigger "Vary sound" |
+
+**What a variation may touch** is two columns of the parameter table in
+`include/ob_params.h`, not a list of its own, so adding a parameter stays
+one edit. Volume, oscillator 1's pitch, Env Pitch's
+"Both" switch and the bend range never move. Oscillator 2 moves by fourths,
+fifths and octaves. Crossmod, ring mod, noise, portamento, tremolo and the
+envelope and LFO pitch amounts are scaled rather than shifted, so a patch that
+does not use them does not acquire them. The amounts are chosen by reasoning
+and by level measurements on the host, not by ear on the hardware.
+
+**Full random** keeps the register (oscillator 1's pitch) and the bend range,
+and takes the lower of the two volumes that belong to the oscillator and the
+filter patch.
+
+**Undo** holds 16 steps in RAM. When they run out, the second oldest is dropped,
+so undoing all the way always ends at the sound you started from. Undo restores
+the sound as it was just before that roll; panel edits made since then are
+lost. Loading a preset clears the steps.
+
+**Persistence** is unchanged, settings version 4: the core writes the current
+sound two seconds after the last panel action, whether it was rolled or not. The
+undo steps, the depth and the CC switch are not stored - after a power cycle the
+last sound is there, the way back is not, and CC 31 is off again.
+
+**CC 31** fires when the value rises to 64 or above, once until it has been
+below again. Like every change over MIDI it is not written to flash until
+something is touched on the panel.
+
 ## Status
 
 **First hardware run: it droned.** The cause was the neutral position of the

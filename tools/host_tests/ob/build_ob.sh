@@ -13,6 +13,7 @@ OUT="$HERE/ob_engine_host_test"
 
 CXX="${CXX:-c++}"
 "$CXX" -std=c++17 -O2 -Wall -I"$ROOT/include" \
-    "$HERE/ob_engine_host_test.cpp" "$ROOT/src/OB_Engine.cpp" -o "$OUT"
+    "$HERE/ob_engine_host_test.cpp" "$ROOT/src/OB_Engine.cpp" \
+    "$ROOT/src/OB_Vary.cpp" -o "$OUT"
 
 echo "[ok]   $OUT"

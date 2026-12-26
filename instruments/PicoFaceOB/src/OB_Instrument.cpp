@@ -107,6 +107,7 @@ public:
         case 0:   return;                     // bank select MSB, see programChange
         case 32:  bank_ = value; return;      // bank select LSB
         case 1:   ipc_send_ob_modwheel(value); return;
+        case 31:  ui_.randomCc(value, time_us_32()); return; // off unless enabled in the menu
         case 64:  ipc_send_ob_sustain(value >= 64 ? 1 : 0); return;
         case 120:
         case 123: ipc_send_ob_all_notes_off(); return;
