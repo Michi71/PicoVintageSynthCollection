@@ -321,7 +321,7 @@ a note if what it needs is not there. Nothing else is affected.
 | | what goes in `roms/` | |
 |---|---|---|
 | **PicoFaceCM** | the CM-32L's control ROM v1.02 (64 KB) and PCM ROM (1 MB) | identified by SHA-1, so **names do not matter** |
-| **PicoFaceD5** | two PCM ROMs and a program EPROM | identified by CRC32, so **names do not matter** |
+| **PicoFaceD5** | two PCM ROMs, a program EPROM and the CPU's internal ROM (IC25, 8 KB) | identified by CRC32, so **names do not matter** |
 | | | plus optional `*.syx` bulk dumps for the patch banks |
 | **PicoFaceJV** | `jv880_rom2.bin`, `jv880_waverom1.bin`, `jv880_waverom2.bin` | exact names, 256 KB + 2 MB + 2 MB |
 | **PicoFaceM1** | `IC36.bin` … `IC43.bin`, `IC30.bin`, the two halves of the original OS (Rev 19), the factory preload `M1preld.syx` | PCM by name; OS halves and dump by content |

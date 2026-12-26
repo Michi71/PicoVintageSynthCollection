@@ -26,6 +26,7 @@ content, so their names do not matter:
 | PCM ROM B (IC29) | 256 KB | `E50599BF` | upper half |
 | PCM combined (late boards) | 512 KB | `E2AED2D9` | A and B in one chip, accepted in place of the pair |
 | program EPROM (IC22) | 64 KB | any known version | the PCM names |
+| CPU internal ROM (IC25, uPD78312G-022) | 8 KB | `9564903F` | the parameter tables: envelope, LFO, pitch envelope, bias, portamento |
 
 The EPROM versions the converter recognises are v1.04, v1.10, v2.10, v2.20,
 v2.21, v2.22 and v1.06; an unknown 64 KB image carrying the name table is
@@ -36,8 +37,12 @@ combined 512 KB image of both chips is accepted in place of the pair. The
 build converts them once at configure time into a 512 KB blob of 16-bit
 samples, so the firmware needs no decoding table at runtime.
 
-**The patches are a separate file, and they are optional.** Those three images
-are the sound; the D-50's sixty-four factory *patches* live in a SysEx bulk
+The parameter tables are read from IC25 on every configure
+(`tools/d5_extract/d5_make_tables.py`) and are not in this repository. Without
+that image the configure step warns and leaves the instrument out.
+
+**The patches are a separate file, and they are optional.** Those
+images are the sound; the D-50's sixty-four factory *patches* live in a SysEx bulk
 dump, which goes in the same `roms/` folder as a `.syx`. Without one the
 instrument still builds and plays -- with eight hand-built presets instead of
 the factory bank, and the configure step says so. See

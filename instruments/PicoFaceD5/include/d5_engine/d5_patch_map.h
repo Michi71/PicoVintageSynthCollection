@@ -24,6 +24,7 @@
 
 #include "d5_engine/d5_patch.h"
 #include "d5_pcm_table.h"
+#include "d5_rom_tables.h"
 
 namespace d5 {
 
@@ -42,38 +43,12 @@ inline float level01(uint8_t v) { return v * 0.01f; }
 // The bipolar panel values: 0..100 shown as -50..+50.
 inline float bipolar(uint8_t v) { return (v - 50) * 0.02f; }
 
-// Roland's depth law, read verbatim from the D-05 firmware (BQ3:Appli at
-// file offset 0xE258E): 101 entries doubling exactly every 10 steps, so the
-// bottom of the range is fine and the top is full -- depth 8 is 0.17% of
-// full scale, not 8%. Read linearly, a factory patch asking for a breath of
-// vibrato got half a semitone of it; that was the rubber band in the tone.
-// The assignment of this particular table to the pitch depths rests on its
-// shape and its 0..100 span, not on a disassembled call site -- but the law
-// itself is Roland's own, which beats any curve we could have invented.
-inline constexpr float kDepthCurve[101] = {
-    0.000000f, 0.001047f, 0.001112f, 0.001177f, 0.001308f, 0.001374f,
-    0.001505f, 0.001570f, 0.001701f, 0.001832f, 0.001962f, 0.002093f,
-    0.002224f, 0.002420f, 0.002551f, 0.002747f, 0.002944f, 0.003205f,
-    0.003402f, 0.003663f, 0.003925f, 0.004187f, 0.004514f, 0.004841f,
-    0.005168f, 0.005495f, 0.005953f, 0.006345f, 0.006803f, 0.007261f,
-    0.007784f, 0.008373f, 0.008962f, 0.009616f, 0.010336f, 0.011055f,
-    0.011840f, 0.012691f, 0.013606f, 0.014588f, 0.015634f, 0.016746f,
-    0.017924f, 0.019232f, 0.020606f, 0.022110f, 0.023680f, 0.025381f,
-    0.027213f, 0.029175f, 0.031268f, 0.033493f, 0.035913f, 0.038464f,
-    0.041211f, 0.044221f, 0.047361f, 0.050762f, 0.054425f, 0.058285f,
-    0.062471f, 0.066985f, 0.071760f, 0.076928f, 0.082488f, 0.088376f,
-    0.094721f, 0.101524f, 0.108785f, 0.116635f, 0.125008f, 0.133970f,
-    0.143586f, 0.153922f, 0.164911f, 0.176751f, 0.189442f, 0.203048f,
-    0.217636f, 0.233270f, 0.250016f, 0.267940f, 0.287172f, 0.307778f,
-    0.329888f, 0.353568f, 0.378949f, 0.406097f, 0.435272f, 0.466540f,
-    0.499967f, 0.535880f, 0.574344f, 0.615556f, 0.659776f, 0.707071f,
-    0.757833f, 0.812259f, 0.870544f, 0.933015f, 1.000000f};
 
 // The three modulation routes read their depth LINEARLY -- Roland's D-50
 // VST, one partial with LFO-1 on the route: TVA depth 25/50/75/100 ducks
 // 4.4/8.7/13.1/17.5 dB peak to peak (a straight line, downward only),
 // the TVF cutoff swing and the pulse-width swing grow in the same steps.
-// Through kDepthCurve they were near-silent up to 75 and wild at 100 --
+// Through an exponential law they were near-silent up to 75 and wild at 100 --
 // Ham and Organ and Star Peace Chorus sat 25 dB under the VST on it.
 inline LfoRoute lfo_route(uint8_t select, uint8_t depth) {
     LfoRoute r;
@@ -90,64 +65,20 @@ inline float atfold(uint8_t v) {
     return static_cast<float>(raw - 7) * (1.0f / 7.0f);
 }
 
-// The second curve family, from the same battery: 101 entries spanning
-// exactly 0..1.0 in the firmware's Q15 unit, sitting immediately after the
-// keyfollow table at 0xE28D8. Roughly x^1.8 -- convex, but nothing like the
-// ten-octave depth law -- and quantized in the steps of Roland's original
-// resolution. Used for the TVF envelope depth: the bank's median setting of
-// 70 comes out at 46% effect instead of a linear 70%, which tames the
-// factory sweeps without flattening them the way the depth law would have.
-inline constexpr float kAmountCurve[101] = {
-    0.000000f, 0.000000f, 0.000000f, 0.000000f, 0.000000f, 0.000000f,
-    0.015991f, 0.015991f, 0.015991f, 0.031982f, 0.031982f, 0.031982f,
-    0.031982f, 0.047974f, 0.047974f, 0.047974f, 0.062988f, 0.062988f,
-    0.062988f, 0.079987f, 0.079987f, 0.079987f, 0.079987f, 0.095978f,
-    0.095978f, 0.095978f, 0.110992f, 0.110992f, 0.110992f, 0.127991f,
-    0.127991f, 0.127991f, 0.142975f, 0.142975f, 0.142975f, 0.158997f,
-    0.158997f, 0.174988f, 0.174988f, 0.174988f, 0.189972f, 0.189972f,
-    0.189972f, 0.206970f, 0.206970f, 0.206970f, 0.222992f, 0.222992f,
-    0.222992f, 0.237976f, 0.237976f, 0.254974f, 0.269989f, 0.284973f,
-    0.284973f, 0.301971f, 0.316986f, 0.316986f, 0.333984f, 0.350983f,
-    0.364990f, 0.364990f, 0.381989f, 0.396973f, 0.396973f, 0.411987f,
-    0.428986f, 0.428986f, 0.443970f, 0.443970f, 0.460999f, 0.475983f,
-    0.475983f, 0.491974f, 0.507996f, 0.507996f, 0.522980f, 0.539978f,
-    0.539978f, 0.554993f, 0.571991f, 0.588989f, 0.588989f, 0.603973f,
-    0.619995f, 0.619995f, 0.634979f, 0.665985f, 0.697998f, 0.714996f,
-    0.745972f, 0.761993f, 0.793976f, 0.824982f, 0.855988f, 0.872986f,
-    0.904999f, 0.919983f, 0.953979f, 0.984985f, 1.000000f};
 
-// A bipolar parameter through the same law: fine around its center.
-inline float bipolar_curved(uint8_t v) {
-    const int d = (int)v - 50;
-    const int m = d < 0 ? -d : d;
-    const float c = kDepthCurve[m * 2 > 100 ? 100 : m * 2];
-    return d < 0 ? -c : c;
-}
-
-// The pitch-modulation depth curve, verbatim from the D-50's mask ROM
+// kPModCurve: the pitch-modulation depth curve in the D-50's mask ROM
 // (IC25 0x17F4, 101 bytes to 0..127; readers at 0x155A/0x156E/0x17A3 bind
 // it to EXACTLY three parameters: P-Mod LFO Depth c[22], the lever c[23],
 // and aftertouch c[24]). Full scale is +-600 cents -- the x4 shift a
 // cluster agent thought it saw at the consumer was refuted in the listing.
-// This displaces both earlier readings: kDepthCurve (assigned by shape,
+// This displaces both earlier readings: an exponential law (assigned by shape,
 // which made a mid vibrato of 43 into 11 cents where the ROM says 128)
 // and the linear lever fit against the Living Calliope recording (whose
 // 138 measured cents the ROM's 61 contradicts -- the firmware is the
 // master template, and the recording's vibrato has a player in the loop).
-inline constexpr float kPModCurve[101] = {
-    0.000000f, 0.000000f, 0.007874f, 0.007874f, 0.015748f, 0.015748f, 0.023622f, 0.023622f,
-    0.031496f, 0.039370f, 0.039370f, 0.047244f, 0.047244f, 0.055118f, 0.062992f, 0.062992f,
-    0.070866f, 0.070866f, 0.078740f, 0.086614f, 0.086614f, 0.094488f, 0.094488f, 0.102362f,
-    0.110236f, 0.110236f, 0.118110f, 0.125984f, 0.125984f, 0.133858f, 0.141732f, 0.141732f,
-    0.149606f, 0.157480f, 0.157480f, 0.165354f, 0.173228f, 0.181102f, 0.181102f, 0.188976f,
-    0.196850f, 0.196850f, 0.204724f, 0.212598f, 0.212598f, 0.220472f, 0.228346f, 0.228346f,
-    0.236220f, 0.244094f, 0.251969f, 0.259843f, 0.275591f, 0.291339f, 0.299213f, 0.307087f,
-    0.322835f, 0.330709f, 0.346457f, 0.354331f, 0.370079f, 0.377953f, 0.393701f, 0.401575f,
-    0.409449f, 0.417323f, 0.433071f, 0.440945f, 0.448819f, 0.456693f, 0.472441f, 0.480315f,
-    0.488189f, 0.496063f, 0.511811f, 0.519685f, 0.527559f, 0.543307f, 0.551181f, 0.566929f,
-    0.582677f, 0.590551f, 0.598425f, 0.614173f, 0.622047f, 0.629921f, 0.645669f, 0.669291f,
-    0.700787f, 0.724409f, 0.748031f, 0.771654f, 0.795276f, 0.826772f, 0.858268f, 0.881890f,
-    0.905512f, 0.929134f, 0.952756f, 0.984252f, 1.000000f};
+inline float pmod_depth(uint8_t v) {
+    return kPModCurve[v > 100 ? 100 : v] * (1.0f / 127.0f);
+}
 
 // A P-ENV level byte -- panel -50..+50 around 50 -- through the ROM's own
 // magnitude curve (kPEnvLevel, IC25 0x14D5), normalized to -1..+1. The
@@ -162,12 +93,8 @@ inline float penv_level(uint8_t v) {
 // LFO select 0..5 is +1,-1,+2,-2,+3,-3 -- interleaved, per the MIDI
 // implementation's parameter list. The first guess here was +1,+2,+3,-1,-2,-3,
 // which sent every second modulation to the wrong LFO with the wrong sign.
-// Their depth goes through kDepthCurve below, like every "LFO Depth" on this
-// machine: the pitch one is proven from the D-05 firmware, and reading its
-// siblings linearly gave wobbles the patch never asked for. The TVF ENV
-// depth is deliberately NOT on this law -- at ten octaves of range a median
-// factory sweep would come out near zero, so it keeps its linear reading
-// until its own curve is identified.
+// Their depth is linear, see lfo_route above; only the pitch depth has a curve
+// of its own (pmod_depth).
 inline LfoRoute lfo_route(uint8_t select, uint8_t depth);
 
 // WG Pitch Keyfollow, parameter offset 2: seventeen ratios straight from the
@@ -183,7 +110,7 @@ inline LfoRoute lfo_route(uint8_t select, uint8_t depth);
 inline constexpr float kKeyfollow[17] = {
     -1.0f, -0.5f, -0.25f, 0.0f, 0.125f, 0.25f, 0.375f, 0.5f,
     0.625f, 0.75f, 0.875f, 1.0f, 1.25f, 1.5f, 2.0f,
-    1.0008699f, 1.0042115f};
+    kKeyfollowStretch[0] / 21845.0f, kKeyfollowStretch[1] / 21845.0f};
 
 inline float keyfollow_ratio(uint8_t v, int limit) {
     return kKeyfollow[v > limit ? 11 : v];
@@ -268,7 +195,7 @@ inline void map_partial(const uint8_t* p, int index, VoiceSpec& v,
     // ---- TVF: cutoff, resonance and its envelope
     s.cutoff = level01(p[13]);
     s.resonance = p[14] / 30.0f;
-    // Linear per munt's TVF.cpp levelMult chain -- the earlier kAmountCurve
+    // Linear per munt's TVF.cpp levelMult chain -- the earlier x^1.8 curve
     // assignment (by table neighbourhood) is displaced by proven semantics.
     s.tvf_env_depth = level01(p[18]);
     // Only the LEVELS of the TVF envelope are set here, and that is not an
@@ -335,14 +262,12 @@ inline void map_partial(const uint8_t* p, int index, VoiceSpec& v,
     // keyboard), 64..127 the same notes reaching up; the ROM strips bit 6
     // for the direction and subtracts 27, putting A1 at -27 from C4
     // (IC25 0x080C-0x0834). Level 0..14 is -7..+7 through the magnitude
-    // table at 0x08EC.
-    static constexpr float kBiasMag[15] = {170, 120, 85, 54, 34, 21, 11, 0,
-                                           11, 21, 34, 54, 85, 120, 170};
+    // table at 0x08EC (kTvfBiasMag).
     s.bias_note_rel = static_cast<int8_t>((p[16] & 0x3F) - 27);
     s.bias_above = (p[16] >> 6) & 1;
     const int bias_lv = p[17] > 14 ? 14 : p[17];
     s.bias_slope = (bias_lv < 7 ? -1.0f : 1.0f)
-                   * kBiasMag[bias_lv] * (1.0f / 64.0f);
+                   * kTvfBiasMag[bias_lv] * (1.0f / 64.0f);
 
     // ---- modulation routes
     // WG Mod LFO Mode, offset 3: OFF, (+), (-), A&L. The magnitude is not
@@ -398,7 +323,7 @@ inline void map_common(const uint8_t* c, ToneSpec& tone) {
     // wgt50aax0): the times are table indices resolved per note against
     // the time keyfollow c[12], the levels go through the 0x14D5 curve and
     // are scaled per note by velocity mode c[11]. The earlier
-    // kDepthCurve/2400-cents pairing was two guesses that happened to
+    // exponential-law/2400-cents pairing was two guesses that happened to
     // nearly cancel for small settings; the proven chain replaces both.
     for (int i = 0; i < 4; ++i) {
         v.penv.t_idx[i] = c[13 + i] > 50 ? 50 : c[13 + i];
@@ -416,11 +341,11 @@ inline void map_common(const uint8_t* c, ToneSpec& tone) {
     // full scale +-600 cents. The ROM merges the two controller terms
     // additively at 0x1552, ahead of the same 0x0FFF clamp that caps the
     // LFO depth -- a lever and a hard press can overdrive into one clamp.
-    const float pmod = kPModCurve[c[22] > 100 ? 100 : c[22]];
+    const float pmod = pmod_depth(c[22]);
     v.pitch_lfo[0].depth *= pmod;
     v.pitch_lfo[1].depth *= pmod;
-    v.lever_amount = kPModCurve[c[23] > 100 ? 100 : c[23]];
-    v.at_amount = kPModCurve[c[24] > 100 ? 100 : c[24]];
+    v.lever_amount = pmod_depth(c[23]);
+    v.at_amount = pmod_depth(c[24]);
 
     // ---- the three LFOs
     for (int i = 0; i < 3; ++i) {

@@ -38,6 +38,7 @@
 ## 3. Aus der Firmware bewiesen und eingebaut
 
 ### Parametertabellen (IC25)
+Seit 26.12.2026 stehen die Werte nicht mehr im Quelltext: `tools/d5_extract/d5_make_tables.py` liest sie beim Konfigurieren aus dem lokalen IC25 nach `d5_rom_tables.h`. Die Host-Tests nehmen eigene Ersatzkurven. Die ungenutzten D-05-Kurven `kDepthCurve` und `kAmountCurve` sind entfernt.
 | Tabelle | Bedeutung | Status |
 |---|---|---|
 | `0x008C` | Zeitgesetz `law[0]=1`, sonst `floor(8·log2(103/d))` | byte-exakt in `kEnvLaw` |
