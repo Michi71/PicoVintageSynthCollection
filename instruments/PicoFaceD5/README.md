@@ -68,7 +68,7 @@ does.
 
 ## Playing it
 
-The select encoder walks nine pages; A and B are the two value knobs. Every
+The select encoder walks eleven pages; A and B are the two value knobs. Every
 parameter below the first two rows is a D-50 parameter in the D-50's own
 units, and the ranges are the firmware's own -- they are read out of the
 maximum-value table in its EPROM rather than guessed:
@@ -84,6 +84,8 @@ maximum-value table in its EPROM rather than guessed:
 | EQ High | frequency (shown in Hz) | gain +/-12 dB | c39 / c41 |
 | EQ Q | Q | - | c40 |
 | Tune | master tune | MIDI channel | - |
+| Memory | hold: reset this patch | hold twice: reset all | - (see [What is kept](#what-is-kept)) |
+| Diag | - | - | - |
 
 The patch parameters follow the patch when it changes and are not written to
 the settings: they belong to the patch, not to the panel. Chorus and equalizer
