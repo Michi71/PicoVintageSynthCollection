@@ -25,7 +25,7 @@ content, so their names do not matter:
 | PCM ROM A (IC30) | 256 KB | `1461C0FB` | lower half of the sample data |
 | PCM ROM B (IC29) | 256 KB | `E50599BF` | upper half |
 | PCM combined (late boards) | 512 KB | `E2AED2D9` | A and B in one chip, accepted in place of the pair |
-| program EPROM (IC22) | 64 KB | any known version | the PCM names |
+| program EPROM (IC22) | 64 KB | any known version, best v2.22 | the PCM names and seven parameter tables |
 
 The EPROM versions the converter recognises are v1.04, v1.10, v2.10, v2.20,
 v2.21, v2.22 and v1.06; an unknown 64 KB image carrying the name table is
@@ -36,8 +36,20 @@ combined 512 KB image of both chips is accepted in place of the pair. The
 build converts them once at configure time into a 512 KB blob of 16-bit
 samples, so the firmware needs no decoding table at runtime.
 
-**The patches are a separate file, and they are optional.** Those three images
-are the sound; the D-50's sixty-four factory *patches* live in a SysEx bulk
+Ten parameter tables are written at configure time by
+`tools/d5_extract/d5_make_tables.py`; none of them is in this repository. Three
+are computed from their law. Seven are read from the program EPROM and checked;
+this is verified for v2.22. Where another version does not hold one of them,
+the build uses an approximate curve and warns. The instrument then sounds
+slightly different, mainly in portamento, pitch envelope and vibrato depth.
+The CPU's internal ROM (IC25) is not needed. What a set contains:
+
+```bash
+python3 tools/d5_extract/d5_make_tables.py --report instruments/PicoFaceD5/roms
+```
+
+**The patches are a separate file, and they are optional.** Those
+images are the sound; the D-50's sixty-four factory *patches* live in a SysEx bulk
 dump, which goes in the same `roms/` folder as a `.syx`. Without one the
 instrument still builds and plays -- with eight hand-built presets instead of
 the factory bank, and the configure step says so. See

@@ -33,6 +33,7 @@
 #include "d5_engine/d5_lfo.h"
 #include "d5_engine/d5_pcm_voice.h"
 #include "d5_engine/d5_synth_voice.h"
+#include "d5_rom_tables.h"
 
 namespace d5 {
 
@@ -87,7 +88,7 @@ struct LfoRoute {
 // off / rising with the envelope / inverted.
 enum class PEnvMode : uint8_t { kOff = 0, kPositive = 1, kNegative = 2 };
 
-// The portamento slew table, verbatim from the mask ROM (IC25 0x18E3, 101
+// kPortaRate: the portamento slew table in the mask ROM (IC25 0x18E3, 101
 // bytes indexed by the time byte 0..100). Once per control tick -- the same
 // 112-Hz interrupt that walks the LFOs and envelopes, called from 0x27F3 --
 // the slew routine at 0x1866 steps every voice's sounding pitch word by
@@ -96,15 +97,6 @@ enum class PEnvMode : uint8_t { kOff = 0, kPositive = 1, kNegative = 2 };
 // T[time] / 64 semitones per tick, 1.75 * T[time] semitones per second --
 // time 0 is never looked up: the note-on path at 0x05B4 reads the rate
 // byte first and snaps whenever it is zero.
-inline constexpr uint8_t kPortaRate[101] = {
-    255, 255, 254, 253, 252, 251, 250, 249, 248, 247, 246, 245, 244, 243,
-    242, 241, 240, 238, 236, 234, 232, 230, 228, 226, 224, 222, 220, 218,
-    216, 214, 212, 210, 206, 202, 198, 194, 190, 186, 182, 178, 174, 170,
-    166, 162, 154, 146, 138, 132, 124, 116, 108, 100,  92,  86,  80,  74,
-     68,  62,  57,  52,  48,  44,  42,  39,  36,  33,  31,  29,  28,  27,
-     26,  25,  24,  24,  23,  22,  21,  20,  19,  18,  18,  17,  16,  15,
-     14,  13,  12,  12,  11,  10,   9,   8,   7,   6,   6,   5,   4,   3,
-      2,   1,   1};
 
 struct VoiceSpec {
     int structure = 1;              // 1..7, panel "Structure No."

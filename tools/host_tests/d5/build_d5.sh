@@ -9,9 +9,11 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/../../.." && pwd)"
 ROOT="$REPO/instruments/PicoFaceD5"
 CXX="${CXX:-c++}"
+# The D-50's parameter tables come from a ROM; these tests use stand-ins.
+python3 "$REPO/tools/d5_extract/d5_make_tables.py" --stand-in "$HERE/gen"
 for t in pcm_pitch tvf_cutoff pulse_width; do
     OUT="$HERE/${t}_host_test"
-    "$CXX" -std=c++17 -O2 -Wall -DD5_HOST_BUILD -I"$ROOT/include" -I"$REPO/core/include" \
+    "$CXX" -std=c++17 -O2 -Wall -DD5_HOST_BUILD -I"$ROOT/include" -I"$REPO/core/include" -I"$HERE/gen" \
         "$HERE/${t}_host_test.cpp" -o "$OUT"
     echo "[ok]   $OUT"
     "$OUT"

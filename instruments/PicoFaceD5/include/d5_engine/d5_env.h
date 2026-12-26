@@ -12,6 +12,8 @@
 
 #include "d5_engine/d5_fastmath.h"
 #include "d5_engine/d5_hot.h"
+// Read from the local ROM set by the build (tools/d5_extract/d5_make_tables.py).
+#include "d5_rom_tables.h"
 
 namespace d5 {
 
@@ -60,16 +62,9 @@ struct EnvBytes {
     uint8_t vel_kf = 0;                // TVA p49 only, 0..4
 };
 
-// The time law at IC25 0x008C, byte-verified: law[0]=1, then
+// kEnvLaw (d5_rom_tables.h) is the time law at IC25 0x008C: law[0]=1, then
 // floor(8*log2(103/d)). Adding it to a rate index makes the ramp finish a
 // distance-d segment in (nearly) the same time as a distance-103 one.
-inline constexpr uint8_t kEnvLaw[102] = {
-    1, 53, 45, 40, 37, 34, 32, 31, 29, 28, 26, 25, 24, 23, 23, 22, 21,
-    20, 20, 19, 18, 18, 17, 17, 16, 16, 15, 15, 15, 14, 14, 13, 13, 13,
-    12, 12, 12, 11, 11, 11, 10, 10, 10, 10, 9, 9, 9, 9, 8, 8, 8,
-    8, 7, 7, 7, 7, 7, 6, 6, 6, 6, 6, 5, 5, 5, 5, 5, 4,
-    4, 4, 4, 4, 4, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 2, 2,
-    2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0};
 
 // The chip ramp's absolute clock: kRampClock * 2^(-idx/8) units per second.
 // 64000 at 32 kHz, which is munt's derivation for the same chip in the MT-32.
@@ -129,12 +124,10 @@ inline int env_kf_shift(int value, int kf, int base) {
     return value >> (base - kf);
 }
 
-// The TVA bias magnitude curve at IC25 0x0AB2, indexed by the bias level
+// kTvaBiasCurve (d5_rom_tables.h) is the magnitude curve at IC25 0x0AB2, indexed by the bias level
 // byte p38 (0..12 = panel -12..0): level steps lost per semitone past the
 // bias point are (curve * distance) >> 5, with a hard mute once the
 // product reaches 0x1000 (workflow ws3rfxpjr, 0x09C4-0x09DB).
-inline constexpr uint8_t kTvaBiasCurve[13] = {
-    255, 187, 137, 100, 74, 54, 40, 29, 21, 15, 10, 5, 0};
 
 // The complete TVA level basis, byte-exact from the note-on chain
 // (0x040C tone-compile loop + 0x09E8 velocity term + 0x09C4 bias):

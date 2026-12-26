@@ -15,6 +15,7 @@
 #include <cstdint>
 
 #include "d5_engine/d5_fastmath.h"
+#include "d5_rom_tables.h"
 
 namespace d5 {
 
@@ -48,27 +49,16 @@ inline constexpr float kTickHz = 6.0e6f / 6.0f / 10240.0f;
 // Panel 0..100 to Hz, the firmware's own law end to end: the tick engine
 // subtracts table 0x0213[2k] from a 16-bit phase per tick, so a cycle
 // takes 65536 / T[k] ticks and the rate is T[k] / 65536 * kTickHz. The
-// table is the internal ROM's, byte for byte (IC25 0x0213, 101 words,
-// within 1 of 16 * 2^(k/10)); panel 100 runs at 16383 / 65536 * 97.66 =
+// table is kLfoRateInc in d5_rom_tables.h, computed as 16 * 2^(k/10)
+// (IC25 0x0213 holds the same); panel 100 runs at 16384 / 65536 * 97.66 =
 // 24.41 Hz. Roland's D-50 VST plays 25.0 Hz there (an idealised 100-Hz
 // tick), the D-05 remake's table tops out at 27.98 Hz (a 112-Hz tick) --
 // the hardware timer of the D-50 itself decides between them.
-inline constexpr uint16_t kLfoRateInc[101] = {
-    16, 17, 18, 20, 21, 23, 24, 26, 28, 30, 32, 34, 37, 39, 42, 45, 49,
-    52, 56, 60, 64, 69, 74, 79, 84, 91, 97, 104, 111, 119, 128, 137, 147,
-    158, 169, 181, 194, 208, 223, 239, 256, 274, 294, 315, 338, 362, 388,
-    416, 446, 478, 512, 549, 588, 630, 676, 724, 776, 832, 891, 955, 1024,
-    1097, 1176, 1261, 1351, 1448, 1552, 1663, 1783, 1911, 2048, 2195, 2353,
-    2521, 2702, 2896, 3104, 3327, 3566, 3822, 4096, 4390, 4705, 5043, 5405,
-    5793, 6208, 6654, 7132, 7643, 8192, 8780, 9410, 10086, 10809, 11585,
-    12417, 13308, 14263, 15287, 16383};
 
 // The fade-in after the delay: the firmware waits out the silence, then
-// walks an 8-bit ramp by this table's value per tick, indexed by the delay
+// walks an 8-bit ramp by kLfoFadeStep per tick, indexed by the delay
 // byte / 8 (IC25 0x15C6-0x15D3, table at 0x1859). A short delay snaps on
 // in one tick; the full 100 swells over 256 ticks, about 2.3 seconds.
-inline constexpr uint8_t kLfoFadeStep[13] = {
-    255, 128, 64, 32, 16, 8, 4, 3, 2, 2, 1, 1, 1};
 
 inline float lfo_rate_hz(float v) {
     if (v < 0.0f) v = 0.0f;
@@ -216,22 +206,12 @@ struct PitchEnvSpec {
     float end = 0.0f;
 };
 
-// P-ENV level magnitude, panel 0..50 -> 0..252 curve units (IC25 0x14D5).
-inline constexpr uint8_t kPEnvLevel[51] = {
-    0, 1, 2, 3, 4, 5, 7, 9, 11, 13, 15, 17, 19, 21, 24, 27, 30, 33, 36,
-    39, 42, 46, 50, 54, 58, 63, 68, 73, 78, 84, 89, 94, 99, 105, 112,
-    119, 126, 133, 140, 147, 154, 161, 168, 178, 189, 199, 210, 220,
-    231, 241, 252};
-
-// P-ENV segment duration in ticks (IC25 0x14A2; the ROM stores entries
+// kPEnvLevel: P-ENV level magnitude, panel 0..50 -> 0..252 curve units (IC25 0x14D5).
+//
+// kPEnvTicks: P-ENV segment duration in ticks (IC25 0x14A2; the ROM stores entries
 // from index 32 up divided by 4 and the reader shifts them back -- these
 // are the unfolded values). Index 0 is not a duration at all: the tick
 // engine jumps straight to the target level and advances.
-inline constexpr uint16_t kPEnvTicks[51] = {
-    1, 1, 2, 3, 4, 5, 6, 7, 9, 11, 13, 15, 17, 19, 21, 23, 26, 29, 32,
-    36, 40, 44, 49, 55, 61, 68, 76, 84, 94, 105, 117, 130, 144, 160,
-    180, 200, 224, 248, 288, 308, 344, 384, 428, 476, 532, 592, 660,
-    736, 820, 916, 1020};
 
 class PitchEnv {
 public:

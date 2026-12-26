@@ -22,7 +22,7 @@ identified by CRC32 after folding doubled dumps, names do not matter:
 | PCM A (TC532000P-7469, IC30) | 256 KB | `1461c0fb` | lower 128K words of sample data |
 | PCM B (TC532000P-7470, IC29) | 256 KB | `e50599bf` | upper 128K words of sample data |
 | program EPROM (27C512, IC22) | 64 KB | `e92c69f9` (v2.22) et al. | firmware; PCM names, UI, LUTs |
-| uPD78312 internal ROM (IC25) | 8 KB | `9564903f` | CPU-internal kernel; **required for the sample table**, currently missing from the local set |
+| uPD78312 internal ROM (IC25) | 8 KB | `9564903f` | CPU-internal kernel; not needed by the build |
 
 A 512 KB image with CRC `e2aed2d9` (TC534000P-7477, late boards) is accepted
 as a combined A+B substitute. 512 KB dumps of the 256 KB chips (doubled

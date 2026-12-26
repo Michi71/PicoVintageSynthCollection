@@ -1,7 +1,7 @@
 # PicoFaceD5 - Roland D-50, native LA engine over the original PCM data.
 #
 # Like PicoFaceJV this cannot be built from the repository alone: it needs the
-# D-50's two PCM ROMs, which are not distributable. Put them in roms/
+# D-50's two PCM ROMs and a program EPROM, which are not distributable. Put them in roms/
 # (gitignored) and the instrument appears in the build; without them the whole
 # thing is skipped with a note, so everyone else's build stays green.
 #
@@ -26,6 +26,28 @@ find_package(Python3 COMPONENTS Interpreter REQUIRED)
 
 set(_d5_gen ${CMAKE_CURRENT_BINARY_DIR}/PicoFaceD5_rom)
 set(_d5_blob_s ${_d5_gen}/d5_blob.S)
+
+# The parameter tables: computed, or read from the program EPROM. Done on every
+# configure, which takes no time and follows a change of the ROM set.
+set(_d5_tables_script ${CMAKE_SOURCE_DIR}/tools/d5_extract/d5_make_tables.py)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+             ${_d5_tables_script})
+execute_process(
+    COMMAND ${Python3_EXECUTABLE} ${_d5_tables_script} ${_d5_roms} ${_d5_gen}
+    RESULT_VARIABLE _d5_rc
+    OUTPUT_VARIABLE _d5_out
+    ERROR_VARIABLE  _d5_err
+    OUTPUT_STRIP_TRAILING_WHITESPACE)
+if(_d5_rc EQUAL 3)
+    message(WARNING "PicoFaceD5: ${_d5_out}. This program EPROM lacks tables "
+        "that v2.22 has, so the instrument sounds slightly different; "
+        "see instruments/PicoFaceD5/README.md")
+elseif(NOT _d5_rc EQUAL 0)
+    message(FATAL_ERROR "PicoFaceD5: reading the tables failed\n${_d5_out}${_d5_err}")
+endif()
+if(_d5_rc EQUAL 0)
+    message(STATUS "PicoFaceD5: ${_d5_out}")
+endif()
 
 # Run at configure time, not build time: the generated .S and the table header
 # have to exist before the target is declared, and the conversion is a one-off
@@ -125,7 +147,7 @@ picoface_add_instrument(
 
     INCLUDE_DIRS
         include
-        ${_d5_gen}          # d5_pcm_table.h, generated beside the blob
+        ${_d5_gen}          # d5_pcm_table.h and d5_rom_tables.h, generated
 
     # ---- Optional core modules -------------------------------------------
     CORE_MODULES
