@@ -19,6 +19,8 @@ Ungereleast auf `main`: die Bauvariante `fruit_jam` für das Adafruit Fruit Jam
 [docs/BOARD_FRUIT_JAM.md](docs/BOARD_FRUIT_JAM.md)). Die neun Release-Binaries
 sind dadurch byte-identisch geblieben, ein Release braucht es dafür nicht.
 Michael hat das Board nicht; Panel und DIN-MIDI sind dort ungetestet.
+Ebenfalls ungereleast: PicoFaceD5 behält über SysEx empfangene Patches im Flash
+(Seite „Memory“). D5 ist kein Release-Binary.
 
 ## Sprache
 

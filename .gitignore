@@ -108,6 +108,8 @@ tools/cp_sampleprep/FindLoopPoints
 tools/d5_extract/out/
 tools/host_tests/_out/
 tools/host_tests/d5/gen/
+tools/host_tests/d5_store/gen/
+tools/host_tests/d5_store/out/
 tools/host_tests/cp/out/
 
 # PicoFaceM1 host renders (tools/host_tests/m1_engine_test)

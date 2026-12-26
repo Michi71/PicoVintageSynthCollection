@@ -461,9 +461,9 @@ BLEP tables live (section 6b).
 
 PicoFaceD5's RAM goes into two blocks: 24 voice objects (16 for the upper tone,
 8 for the lower, as the machine's own allocator divides them) and a 28 KB
-shadow of one patch bank, into which received Roland exclusive is written --
-patches sent from an editor live there rather than in flash, so that a stream
-of parameter changes costs no flash write.
+shadow of one patch bank, into which received Roland exclusive is written. Its
+copy in flash follows once the instrument has been quiet for a moment, so that
+a stream of parameter changes costs no flash write.
 
 The surcharge compared to the individual projects is 2 to 4 KB of flash and around 940 bytes of RAM per instrument - essentially the vtable of the instrument interface and the extra indirection.
 
@@ -477,6 +477,5 @@ DX falls outside that range with 5,088 bytes of flash and 2,496 bytes of RAM, bu
 
 1. Hardware test of DIN MIDI (section 6a).
 2. ~~YC's `midi_input_usb.cpp`~~ - gone with the shared reface layer (09/2026); RD's `veeprom.cpp` is the last replaced core source (section 7).
-3. PicoFaceD5: patches received over SysEx are held in RAM and do not survive a
-   power cycle, and the handshake variant of Roland's protocol (WSD/RQD/DAT)
-   is not spoken -- only the one-way DT1/RQ1 that editors use.
+3. PicoFaceD5: the handshake variant of Roland's protocol (WSD/RQD/DAT) is not
+   spoken -- only the one-way DT1/RQ1 that editors use.

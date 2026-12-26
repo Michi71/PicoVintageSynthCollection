@@ -102,8 +102,8 @@ void D5_Midi::onChannelPressure(uint8_t ch, uint8_t value) {
 //             played, in the same seven 64-byte blocks a bulk dump uses.
 //             Writing here is how an editor programs the instrument.
 //   0x008000  internal memory, 448 bytes per patch. Readable, so a
-//             librarian can pull the bank out; not writable, because our
-//             patches live in flash rather than in battery-backed RAM.
+//             librarian can pull the bank out, and writable: what arrives
+//             shadows the built-in patch and is kept in flash.
 //
 // (02-00-00 is 0x8000 in that flat counter, which is where a real dump
 // starts; the factory file steps its messages 256 bytes at a time from
@@ -191,10 +191,9 @@ void D5_Midi::onSysEx(const uint8_t* d, uint16_t n) {
         if (addr >= kTempBase && addr < kTempBase + kPatchLen) {
             bridge_.sysexWriteTemp((int)(addr - kTempBase), d + 8, (int)len);
         }
-        // Internal memory: kept in RAM, shadowing the flash bank, so a
-        // librarian can send a whole sixty-four and play them without
-        // reflashing. The D-50's own sixty-four sit in battery-backed
-        // memory; ours do not survive a power cycle.
+        // Internal memory: shadows the built-in bank, so a librarian can
+        // send a whole sixty-four and play them without reflashing. Kept in
+        // flash once the instrument has been quiet for a moment.
         else if (addr >= kIntBase) {
             bridge_.sysexWriteStored(addr - kIntBase, d + 8, (int)len);
         }

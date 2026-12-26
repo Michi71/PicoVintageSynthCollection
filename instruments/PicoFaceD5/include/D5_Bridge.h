@@ -10,6 +10,7 @@
 
 #include <cstdint>
 
+#include "D5_PatchStore.h"
 #include "d5_engine/d5_patch.h"
 
 namespace d5 { constexpr int kMaxVoicesPerTone = 8; }
@@ -124,13 +125,22 @@ public:
     const uint8_t* storedPatch(int index) const;
     // Write into internal memory. `off` counts bytes from the start of the
     // area (02-00-00), so a bulk message that straddles two slots is split
-    // here rather than by the caller. The patches live in RAM: the D-50
-    // keeps its sixty-four in battery-backed memory, ours would be flash,
-    // and a flash write per DT1 would stall the render and wear the part.
-    // What is received plays at once and survives patch changes; it does
-    // not survive a power cycle.
+    // here rather than by the caller. What is received plays at once from
+    // RAM; the flash copy follows when the instrument has been quiet for a
+    // moment (D5_Instrument), because a flash write per DT1 would stall the
+    // render and wear the part.
     void sysexWriteStored(uint32_t off, const uint8_t* data, int len);
-    int receivedPatchCount() const { return overlayUsed_; }
+
+    // ---- The received patches ------------------------------------------
+    int receivedPatchCount() const { return store_.used(); }
+    bool patchIsReceived(int index) const { return store_.find(index) != nullptr; }
+    // Back to the built-in patch, for one index or for all of them.
+    void dropReceived(int index);
+    void dropAllReceived();
+    const D5_PatchStore& store() const { return store_; }
+    bool storeStep() { return store_.storeStep(); }
+    // No key held and nothing left ringing: the moment for a flash write.
+    bool quiet() const { return activeVoices_ == 0 && outPeak_ == 0; }
 
 private:
     void applyPatch();
@@ -166,21 +176,8 @@ private:
     int toneBal_ = 50;
     void applyEq();
     uint8_t temp_[448] = {};        // the D-50's temporary area
-    // Patches received over MIDI, shadowing the flash bank. Sixty-four of
-    // them, the size of a D-50's internal memory, addressed by absolute
-    // patch index so they can come from any of the six banks; oldest is
-    // reused when a sixty-fifth arrives.
-    static constexpr int kOverlaySlots = 64;
-    uint8_t overlay_[kOverlaySlots][448] = {};
-    // Absolute patch index PLUS ONE, so that zero -- what the array starts
-    // as -- means free. The D-50's own free list uses exactly this trick on
-    // its voice slots; here it stops an all-zero table from claiming that
-    // patch 1 has been overwritten, which silenced it outright.
-    uint16_t overlayFor_[kOverlaySlots] = {};
-    int overlayUsed_ = 0;
-    int overlayNext_ = 0;                      // round-robin replacement
+    D5_PatchStore store_;           // patches received over MIDI, shadowing the bank
     char nameBuf_[20] = {};
-    int overlayFind(int index) const;
     void applyStored(int index, int off, const uint8_t* data, int len);
     uint8_t held_[128] = {};
     bool sustain_ = false;

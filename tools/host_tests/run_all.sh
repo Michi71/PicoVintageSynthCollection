@@ -80,6 +80,13 @@ t_cm_ui() {
         && "$HERE/cm/cm_ui_shots" "$HERE/cm/out" && frames_ok "$HERE/cm/out"
 }
 
+# PicoFaceD5's received patches, from SysEx to the simulated flash and the
+# Memory page, with an invented bank. Needs the u8g2 archive as well.
+t_d5_store() {
+    "$HERE/d5_store/build_d5_store.sh" && mkdir -p "$HERE/d5_store/out" \
+        && "$HERE/d5_store/d5_store_test" "$HERE/d5_store/out" && frames_ok "$HERE/d5_store/out"
+}
+
 # PicoFaceVS: generates its data without any ROM (Python 3 with numpy), then
 # the program format, the parameter list, the flash mirror and the real panel.
 # Needs the u8g2 archive that t_ui_kit builds, like t_md_ui.
@@ -119,7 +126,7 @@ t_mt_ui() {
         && "$HERE/mt/mt_ui_shots" "$HERE/mt/out" && frames_ok "$HERE/mt/out"
 }
 
-ALL="rom_guard veeprom d5 dx_sysex yc_sysex m1_sysex ob j6_ui yc ui_kit md_ui cm_ui vs cp_render mt_render mt_ui"
+ALL="rom_guard veeprom d5 dx_sysex yc_sysex m1_sysex ob j6_ui yc ui_kit md_ui cm_ui d5_store vs cp_render mt_render mt_ui"
 
 # --- runner -----------------------------------------------------------------
 

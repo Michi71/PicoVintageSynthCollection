@@ -52,6 +52,7 @@ void D5_Bridge::init() {
     // every PcmSampleRef the mapping hands out already points there.
     static int16_t loopRam[d5::loop_ram_words()];
     d5::install_loop_ram(d5_pcm_blob, loopRam, d5::loop_ram_words());
+    store_.load();
 #endif
     applyPatch();
 }
@@ -95,7 +96,7 @@ void D5_Bridge::applyPatch() {
     const uint8_t* src = storedPatch(i);
     for (int k = 0; k < kPatchBytes; ++k) temp_[k] = src[k];
     d5::PatchSpec spec = d5::patch_from_bytes(temp_, d5_pcm_blob);
-    if (overlayFind(i) >= 0) {
+    if (patchIsReceived(i)) {
         // A received patch carries its own name, eighteen characters in the
         // patch block on the panel's own alphabet.
         static const char kChars[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -324,47 +325,22 @@ void D5_Bridge::noteOn(uint8_t note, uint8_t velocity) {
     held_[note] = 1;
 }
 
-int D5_Bridge::overlayFind(int index) const {
-    const uint16_t want = (uint16_t)(index + 1);
-    for (int k = 0; k < kOverlaySlots; ++k) {
-        if (overlayFor_[k] == want) return k;
-    }
-    return -1;
-}
-
 const uint8_t* D5_Bridge::storedPatch(int index) const {
 #ifdef D5_HAVE_BANK
     if (index < 0 || index >= d5::kPatchCount) return nullptr;
-    const int k = overlayFind(index);
-    return k >= 0 ? overlay_[k] : d5::kPatchData[index];
+    const uint8_t* received = store_.find(index);
+    return received ? received : d5::kPatchData[index];
 #else
     (void)index;
     return nullptr;
 #endif
 }
 
-// One slot's worth of a received patch. A slot is seeded from flash the
-// first time it is touched, so a message that carries only a few bytes
-// leaves the rest of the patch intact instead of zeroing it.
+// One slot's worth of a received patch.
 void D5_Bridge::applyStored(int index, int off, const uint8_t* data, int len) {
 #ifdef D5_HAVE_BANK
     if (index < 0 || index >= d5::kPatchCount) return;
-    int k = overlayFind(index);
-    if (k < 0) {
-        k = -1;
-        for (int i = 0; i < kOverlaySlots; ++i) {
-            if (overlayFor_[i] == 0) { k = i; break; }
-        }
-        if (k < 0) {
-            k = overlayNext_;
-            overlayNext_ = (overlayNext_ + 1) % kOverlaySlots;
-        } else if (overlayUsed_ < kOverlaySlots) {
-            ++overlayUsed_;
-        }
-        for (int b = 0; b < kPatchBytes; ++b) overlay_[k][b] = d5::kPatchData[index][b];
-        overlayFor_[k] = (uint16_t)(index + 1);
-    }
-    for (int b = 0; b < len; ++b) overlay_[k][off + b] = data[b] & 0x7F;
+    store_.write(index, off, data, len, d5::kPatchData[index]);
     // Playing this one? Then it takes effect now, without a rebuild that
     // would clear the effects.
     if (index == patchIndex_) sysexWriteTemp(off, data, len);
@@ -389,6 +365,20 @@ void D5_Bridge::sysexWriteStored(uint32_t off, const uint8_t* data, int len) {
 #else
     (void)off; (void)data; (void)len;
 #endif
+}
+
+void D5_Bridge::dropReceived(int index) {
+    if (!store_.remove(index) || index != patchIndex_) return;
+    allNotesOff();
+    applyPatch();
+}
+
+void D5_Bridge::dropAllReceived() {
+    const bool playing = patchIsReceived(patchIndex_);
+    store_.clear();
+    if (!playing) return;
+    allNotesOff();
+    applyPatch();
 }
 
 void D5_Bridge::sysexWriteTemp(int offset, const uint8_t* data, int len) {

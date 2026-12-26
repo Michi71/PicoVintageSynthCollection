@@ -68,7 +68,7 @@ does.
 
 ## Playing it
 
-The select encoder walks nine pages; A and B are the two value knobs. Every
+The select encoder walks eleven pages; A and B are the two value knobs. Every
 parameter below the first two rows is a D-50 parameter in the D-50's own
 units, and the ranges are the firmware's own -- they are read out of the
 maximum-value table in its EPROM rather than guessed:
@@ -84,6 +84,8 @@ maximum-value table in its EPROM rather than guessed:
 | EQ High | frequency (shown in Hz) | gain +/-12 dB | c39 / c41 |
 | EQ Q | Q | - | c40 |
 | Tune | master tune | MIDI channel | - |
+| Memory | hold: reset this patch | hold twice: reset all | - (see [What is kept](#what-is-kept)) |
+| Diag | - | - | - |
 
 The patch parameters follow the patch when it changes and are not written to
 the settings: they belong to the patch, not to the panel. Chorus and equalizer
@@ -124,14 +126,32 @@ Roland's one-way exclusive, `F0 41 <device> 14 <command> <address> <data>
   while notes are sounding: no delay line is cleared and no LFO phase
   restarted, so a stream of edits does not click.
 - **DT1 into internal memory** (`02 00 00`, 448 bytes a slot) -- a librarian
-  can send a whole bank of 64. They are held in RAM, shadowing the flash bank,
-  and each announces itself with the name in its own bytes. They survive patch
-  changes but not a power cycle: the D-50 keeps its sixty-four in
-  battery-backed memory, ours would be flash, and a flash write per message
-  would stall the render and wear the part.
+  can send a whole bank of 64. They shadow the built-in patches of the bank the
+  panel is on, play at once, and each announces itself with the name in its own
+  bytes. They are kept in flash, see below.
 - **RQ1** is answered with DT1 messages of 256 data bytes each, the same
   chunking the machine itself uses, from the temporary area or from internal
   memory -- so a bank can be pulled back out for backup.
+
+#### What is kept
+
+Patches written to internal memory survive the power cycle, up to 64 of them
+from any of the banks; a 65th replaces the one held longest. The temporary area
+is not kept, as on the D-50: an editor has to write the patch to a memory slot.
+Nor are changes made on the panel's own pages.
+
+The flash is written once nothing has arrived for 1.5 seconds, no key is held
+and the output has fallen silent, because an erase stops the CPU for some 50 ms.
+A full bank takes eight of them. The **Memory** page says whether everything is
+saved - look there before switching off after a transfer. It also leads back:
+holding PARAM A down resets the current patch to the built-in one, holding
+PARAM B (twice, it asks) resets all of them.
+
+The memory is 32 KB below PicoFaceVS's, so switching instruments leaves it
+alone on a 16 MB board. Patches are stored by their position in the bank table:
+a build with other dumps in `roms/` finds them at the same numbers, over
+whatever patches are there then. A build without any dump has no internal
+memory and ignores these messages.
 
 Not implemented: the handshake protocol (WSD/RQD/DAT/ACK/EOD) that some older
 librarians use instead of RQ1/DT1.
