@@ -20,17 +20,25 @@ Security issues go through [SECURITY.md](SECURITY.md), not a public issue.
 ## Pull requests
 
 1. Branch from `main`; one topic per pull request.
-2. Run the host tests before pushing. CI runs the same script, and a release
+2. Turn on the push check once per clone. It refuses ROMs, recordings and other
+   third-party data before they are public
+   ([tools/rom_guard](tools/rom_guard/README.md)):
+
+   ```bash
+   git config core.hooksPath tools/rom_guard/hooks
+   ```
+
+3. Run the host tests before pushing. CI runs the same script, and a release
    needs it green:
 
    ```bash
    tools/host_tests/run_all.sh
    ```
 
-3. For changes to the front panel, render the screens on the host with
+4. For changes to the front panel, render the screens on the host with
    [tools/host_tests/ui](tools/host_tests/ui/README.md) instead of flashing;
    CI attaches the frames to the pull request.
-4. Say in the pull request what should be tested on hardware and what you
+5. Say in the pull request what should be tested on hardware and what you
    could not test. The maintainer runs the hardware test (on a Mac) before
    merging, so a host-OS-specific behaviour (Windows, Linux) is worth calling
    out explicitly.

@@ -9,6 +9,31 @@ compile_commands.json
 .idea/
 .DS_Store
 
+# ROM images, SysEx banks, recordings, sample banks and plugins never enter the
+# repository, wherever they lie. tools/rom_guard checks the same before a push
+# and in CI; it also catches what `git add -f` lets through.
+[rR][oO][mM][sS]/
+*.[bB][iI][nN]
+*.[rR][oO][mM]
+*.[iI][cC][0-9]
+*.[iI][cC][0-9][0-9]
+*.[iI][mM][gG]
+*.[sS][yY][xX]
+*.[rR][dD][pP]
+*.[wW][aA][vV]
+*.[aA][iI][fF]
+*.[aA][iI][fF][fF]
+*.[fF][lL][aA][cC]
+*.[sS][fF][23zZ]
+*.[pP][cC][mM]
+*.[rR][aA][wW]
+*.[zZ][iI][pP]
+*.7[zZ]
+*.[rR][aA][rR]
+*.[dD][lL][lL]
+*.[vV][sS][tT]
+*.[vV][sS][tT]3
+
 # build outputs, never committed
 *.uf2
 *.elf
