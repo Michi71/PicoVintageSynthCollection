@@ -347,7 +347,7 @@ Wandert in den **Keyfollow-Multiplikanden** (vor der Multiplikation), Faltung be
   - **Der älteste Patch weicht auch nach einem Neustart als Erster** — die Reihenfolge steht als Stempel mit im Flash. Vorher lief ein Ringzeiger, der nach dem Einschalten wieder bei Slot 0 begonnen hätte.
   - **Neue Panel-Seite „Memory":** Anzahl, gespeichert oder nicht, PARAM A halten = aktueller Patch zurück auf den eingebauten, PARAM B zweimal halten = alle. Ohne sie gäbe es keinen Weg zurück, denn der Neustart räumt nicht mehr auf.
   - **Bleibt flüchtig:** der Temporär-Bereich und die Regler am Panel, wie beim Original ohne WRITE.
-  - Verifikation: `tools/host_tests/d5_store` (in `run_all.sh`), das ganze Instrument auf simuliertem Flash mit erfundenen Patches. Auf der Hardware noch ungetestet.
+  - Verifikation: `tools/host_tests/d5_store` (in `run_all.sh`), das ganze Instrument auf simuliertem Flash mit erfundenen Patches. Auf der Hardware bestätigt (Michael, 26.12.).
 
 - **SysEx war bis dahin: gar nicht implementiert.** Der Framework-Hook existiert (`Instrument::sysEx()`), PicoFaceD5 überschreibt ihn nicht — also kein Programmieren von außen, kein Patch-Transfer. Was dafür nötig wäre, ist bekannt: Roland-Header `F0 41 <dev> 14`, Kommandos RQ1 `0x11` / DT1 `0x12` (Einweg) bzw. WSD/RQD/DAT/ACK/EOD (Handshake), Adressraum wie in `tools/d5_extract/d5_syx_to_patches.py` bereits geparst, Prüfsumme = Zweierkomplement. Handler der Firmware liegt bei EPROM `0x50C1`.
 
