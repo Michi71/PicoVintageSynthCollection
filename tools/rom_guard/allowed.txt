@@ -33,9 +33,6 @@ tools/vs_data/vs_wave_harmonics.txt a8e48bb3eefbae4ca2d8dc410ec5adc9244358ef
 
 # MIDI files
 tools/d5_midi/PicoFaceD5-Demo.mid 0d10b4259b8fef3770fb10e438302aaacb35793e
-tools/rd_midi/input.mid cea90db29c82d1d382559a4e7e32e9b364028955
-tools/rd_midi/input_keys.mid d8f5993a93e63c8d8dc67286590160241d0d2c29
-tools/rd_midi/test.mid c08a9027338abdf0bb1ac212fcfe1ca47f8941a2
 
 # Documents, drawings and pictures
 hardware/FrontBoard/FrontBoard.kicad_pcb
