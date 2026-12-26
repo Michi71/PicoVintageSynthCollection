@@ -67,10 +67,8 @@ tools/jv_extract/.fx_taps_build/
 tools/d5_midi/*.mp3
 tools/d5_midi/*.wav
 
-# local test material for tools/rd_midi. Named individually on purpose: the
-# other .mid files in that folder are tracked and belong to the repository.
-tools/rd_midi/DieTaenzerin.mid
-tools/rd_midi/DieTaenzerin_keys.mid
+# local test material for tools/rd_midi. Songs do not belong in the repository.
+tools/rd_midi/*.mid
 
 # JV-880 ROM images and anything derived from them never enter the repository
 # (tools/jv_extract/README.md). Sweep CSVs and the built probe are local too.
