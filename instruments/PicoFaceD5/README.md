@@ -37,9 +37,17 @@ combined 512 KB image of both chips is accepted in place of the pair. The
 build converts them once at configure time into a 512 KB blob of 16-bit
 samples, so the firmware needs no decoding table at runtime.
 
-The parameter tables are read from IC25 on every configure
-(`tools/d5_extract/d5_make_tables.py`) and are not in this repository. Without
-that image the configure step warns and leaves the instrument out.
+The parameter tables are read from the ROM set on every configure
+(`tools/d5_extract/d5_make_tables.py`) and are not in this repository. They are
+known from IC25, the uPD78312G-022 that MAME lists with firmware 2.10 to 2.22;
+older machines have a uPD78312G-017, of which no dump is known. Each table is
+checked, so a set that does not match is noticed. Without IC25 the tool looks
+for the same tables in the program EPROM; if one is in neither, the configure
+step warns and leaves the instrument out. What a set contains:
+
+```bash
+python3 tools/d5_extract/d5_make_tables.py --report instruments/PicoFaceD5/roms
+```
 
 **The patches are a separate file, and they are optional.** Those
 images are the sound; the D-50's sixty-four factory *patches* live in a SysEx bulk

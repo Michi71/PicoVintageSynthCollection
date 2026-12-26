@@ -28,7 +28,7 @@ find_package(Python3 COMPONENTS Interpreter REQUIRED)
 set(_d5_gen ${CMAKE_CURRENT_BINARY_DIR}/PicoFaceD5_rom)
 set(_d5_blob_s ${_d5_gen}/d5_blob.S)
 
-# The parameter tables, from the CPU's internal ROM. Read on every configure:
+# The parameter tables, from the CPU-side ROMs in the set. Read on every configure:
 # it takes no time, and a build without them must not pick up an old header.
 set(_d5_tables_script ${CMAKE_SOURCE_DIR}/tools/d5_extract/d5_make_tables.py)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
@@ -41,8 +41,7 @@ execute_process(
     OUTPUT_STRIP_TRAILING_WHITESPACE)
 if(_d5_rc EQUAL 3)
     message(WARNING "PicoFaceD5: skipped - ${_d5_out}. "
-        "The build reads the parameter tables from it; "
-        "see instruments/PicoFaceD5/README.md")
+        "See instruments/PicoFaceD5/README.md")
     return()
 elseif(NOT _d5_rc EQUAL 0)
     message(FATAL_ERROR "PicoFaceD5: reading the tables failed\n${_d5_out}${_d5_err}")

@@ -4,11 +4,15 @@
 """Read the D-50's parameter tables out of a local ROM set.
 
     python3 tools/d5_extract/d5_make_tables.py <romdir> <outdir>
+    python3 tools/d5_extract/d5_make_tables.py --report <romdir>
     python3 tools/d5_extract/d5_make_tables.py --stand-in <outdir>
 
-Writes <outdir>/d5_rom_tables.h, which the engine headers include. The tables
-sit in the CPU's internal ROM (uPD78312G-022, IC25, 8 KB); none of them is in
-this repository. Exit status 3 means that image is not in <romdir>.
+Writes <outdir>/d5_rom_tables.h, which the engine headers include. None of the
+tables is in this repository. They are known from the CPU's internal ROM
+(uPD78312G-022, IC25, 8 KB). Without that image they are looked for by checksum
+in the program EPROM. Exit status 3 means a table was found in neither.
+
+--report lists the images in <romdir> and where each table was found.
 
 --stand-in needs no ROM and writes smooth curves of our own of about the same
 shape. They let the host tests compile and run. They are not the D-50's
@@ -20,7 +24,7 @@ import sys
 import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from d5_rom import INTERNAL_CRC, _fold  # noqa: E402
+from d5_rom import INTERNAL_CRC, PROM_CRCS, _fold  # noqa: E402
 
 # name, C type, address in IC25, entries, format, CRC32 of the finished
 # values as little-endian 16-bit words, description
@@ -63,7 +67,10 @@ def checksum(values):
     return zlib.crc32(struct.pack("<%dH" % len(values), *values))
 
 
-def find_internal(romdir):
+def find_images(romdir):
+    """(name, folded data, description) of each possible CPU-side image, IC25
+    first, then the known program EPROMs, then anything else of their size."""
+    found = []
     for root, _dirs, files in os.walk(romdir):
         for name in sorted(files):
             path = os.path.join(root, name)
@@ -71,23 +78,58 @@ def find_internal(romdir):
                 continue
             with open(path, "rb") as f:
                 data = _fold(f.read())
-            if zlib.crc32(data) == INTERNAL_CRC:
-                return data
+            crc = zlib.crc32(data)
+            if crc == INTERNAL_CRC:
+                found.append((0, name, data, "IC25, internal ROM"))
+            elif crc in PROM_CRCS:
+                found.append((1, name, data, "program EPROM " + PROM_CRCS[crc]))
+            elif 0x2000 <= len(data) <= 0x10000:
+                found.append((2, name, data, "unknown image"))
+    return [image[1:] for image in sorted(found, key=lambda image: image[:2])]
+
+
+def read_table(data, addr, table):
+    """The table's values at addr, or None if they are not there."""
+    name, _type, _addr, count, fmt, crc, _text = table
+    if addr + count * struct.calcsize(fmt) > len(data):
+        return None
+    values = list(struct.unpack_from("<%d%s" % (count, fmt), data, addr))
+    if name == "kPEnvTicks":
+        # Entries from 32 up are stored divided by four.
+        values = [v * 4 if i >= 32 else v for i, v in enumerate(values)]
+    return values if checksum(values) == crc else None
+
+
+def locate(images, table):
+    """(values, image name, address): the usual address first, then any."""
+    for name, data, _text in images:
+        values = read_table(data, table[2], table)
+        if values:
+            return values, name, table[2]
+    for name, data, _text in images:
+        for addr in range(len(data)):
+            values = read_table(data, addr, table)
+            if values:
+                return values, name, addr
     return None
 
 
-def from_rom(rom):
-    out = {}
-    for name, _type, addr, count, fmt, crc, _text in TABLES:
-        values = list(struct.unpack_from("<%d%s" % (count, fmt), rom, addr))
-        if name == "kPEnvTicks":
-            # Entries from 32 up are stored divided by four.
-            values = [v * 4 if i >= 32 else v for i, v in enumerate(values)]
-        if checksum(values) != crc:
-            sys.exit("d5_make_tables: %s at 0x%04X is not what the engine "
-                     "expects" % (name, addr))
-        out[name] = values
-    return out
+def report(romdir):
+    images = find_images(romdir)
+    for name, data, text in images:
+        print("%-40s %6d bytes  CRC32 %08X  %s"
+              % (name, len(data), zlib.crc32(data), text))
+    missing = 0
+    for table in TABLES:
+        # Each image on its own, so it shows whether one of them has them all.
+        places = [(name, hit[2]) for name, data, text in images
+                  for hit in [locate([(name, data, text)], table)] if hit]
+        missing += not places
+        print("%-18s %s" % (table[0], ", ".join("%s @ 0x%04X" % p for p in places)
+                            or "NOT FOUND"))
+    print("all %d tables found" % len(TABLES) if not missing
+          else "%d of %d tables not found" % (missing, len(TABLES)))
+    return 3 if missing else 0
 
 
 def stand_in():
@@ -111,18 +153,24 @@ def stand_in():
 def main():
     if len(sys.argv) != 3:
         sys.exit(__doc__)
+    if sys.argv[1] == "--report":
+        sys.exit(report(sys.argv[2]))
     if sys.argv[1] == "--stand-in":
         tables = stand_in()
         origin = "Stand-in curves for the host tests, NOT the D-50's values."
     else:
-        rom = find_internal(sys.argv[1])
-        if rom is None:
-            print("no IC25 image (uPD78312G-022 internal ROM, 8 KB, not the "
-                  "64 KB program EPROM, CRC32 "
-                  "%08X) in %s" % (INTERNAL_CRC, sys.argv[1]))
-            sys.exit(3)
-        tables = from_rom(rom)
-        origin = "Read from the local D-50 ROM set (IC25)."
+        images = find_images(sys.argv[1])
+        tables, sources = {}, set()
+        for table in TABLES:
+            hit = locate(images, table)
+            if hit is None:
+                print("parameter table %s not found in %s; it needs the image "
+                      "of the CPU's internal ROM (IC25, uPD78312G-022, 8 KB, "
+                      "CRC32 %08X)" % (table[0], sys.argv[1], INTERNAL_CRC))
+                sys.exit(3)
+            tables[table[0]] = hit[0]
+            sources.add(hit[1])
+        origin = "Read from the local D-50 ROM set: %s." % ", ".join(sorted(sources))
 
     body = []
     for name, ctype, _addr, count, _fmt, _crc, text in TABLES:
@@ -136,7 +184,7 @@ def main():
     os.makedirs(outdir, exist_ok=True)
     with open(os.path.join(outdir, "d5_rom_tables.h"), "w") as f:
         f.write(HEADER.format(origin=origin, body="\n".join(body)))
-    print("wrote d5_rom_tables.h, %d tables" % len(TABLES))
+    print("wrote d5_rom_tables.h, %d tables. %s" % (len(TABLES), origin))
 
 
 if __name__ == "__main__":
