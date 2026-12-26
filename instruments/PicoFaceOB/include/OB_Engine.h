@@ -43,6 +43,16 @@ class OB_Engine
     void applyPreset(int index);
     float getParam(uint8_t id) const { return (id < OB_PARAM_COUNT) ? params_[id] : 0.f; }
 
+    // --- randomisation (issue #12, the rules are in OB_Vary.cpp) -------------
+    // vary() is a bounded mutation of the current sound, depth 0..1; reroll()
+    // builds a new one from sections of the factory patches. Both keep the
+    // sound they replace for undoRandom(). Like applyPreset() they write the
+    // whole parameter set at once and must be called between two blocks.
+    void vary(float depth, uint32_t entropy);
+    void reroll(uint32_t entropy);
+    bool undoRandom();                 // false when there is nothing to undo
+    int  undoCount() const { return historyCount_; }
+
     // --- audio (producer context) -------------------------------------------
     // Renders one mono block; the adapter writes the same sample to both
     // channels. (The original is stereo - per-voice pan pots to L/R - but
@@ -55,6 +65,8 @@ class OB_Engine
     void applyParam(uint8_t id, float v01);
     void updateLfo1PitchDepth();
     int allocateVoice(uint8_t note);
+    void pushHistory();
+    void replaceSound(const float* values);
 
     Voice voices_[MAX_VOICES];
     LFO lfo1_;
@@ -73,6 +85,14 @@ class OB_Engine
     // Round robin start point for voice stealing, so a stolen voice is not
     // always the same one.
     uint8_t nextVoice_{0};
+
+    // Sounds replaced by vary() and reroll(), oldest first. The settings
+    // record only ever holds the current sound, so this lives in RAM and does
+    // not survive a power cycle.
+    static constexpr int kHistory = 16;
+    float history_[kHistory][OB_PARAM_COUNT]{};
+    uint8_t historyCount_{0};
+    uint32_t rng_{0x0B0B0B0Bu};
 };
 
 #endif // OB_ENGINE_H

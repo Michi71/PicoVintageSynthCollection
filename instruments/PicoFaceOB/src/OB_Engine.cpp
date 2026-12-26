@@ -8,6 +8,9 @@
 #include "OB_Engine.h"
 
 #include <cmath>
+#include <cstring>
+
+#include "OB_Vary.h"
 
 // Host tests build this file without the Pico SDK; ObxfPort.h (pulled in via
 // OB_Engine.h) provides the no-op placement macros for that case.
@@ -341,6 +344,13 @@ void OB_Engine::applyPreset(int index)
     {
         return;
     }
+    replaceSound(obPresets[index].value);
+    // The undo steps belong to the sound that was just replaced.
+    historyCount_ = 0;
+}
+
+void OB_Engine::replaceSound(const float* values)
+{
     for (uint8_t i = 0; i < OB_PARAM_COUNT; ++i)
     {
         // The bend range is a performance switch on the bend assembly, not
@@ -350,8 +360,50 @@ void OB_Engine::applyPreset(int index)
         {
             continue;
         }
-        setParam(i, obPresets[index].value[i]);
+        setParam(i, values[i]);
     }
+}
+
+// ---------------------------------------------------------------------------
+// Randomisation
+// ---------------------------------------------------------------------------
+
+void OB_Engine::pushHistory()
+{
+    if (historyCount_ == kHistory)
+    {
+        // Full: drop the second oldest. The oldest is the sound the player
+        // started from, and undoing all the way must still arrive there.
+        memmove(history_[1], history_[2], sizeof(history_[0]) * (kHistory - 2));
+        historyCount_--;
+    }
+    memcpy(history_[historyCount_++], params_, sizeof(params_));
+}
+
+void OB_Engine::vary(float depth, uint32_t entropy)
+{
+    float next[OB_PARAM_COUNT];
+    pushHistory();
+    obVary(params_, next, depth, obVaryStir(rng_, entropy));
+    replaceSound(next);
+}
+
+void OB_Engine::reroll(uint32_t entropy)
+{
+    float next[OB_PARAM_COUNT];
+    pushHistory();
+    obReroll(params_, next, obVaryStir(rng_, entropy));
+    replaceSound(next);
+}
+
+bool OB_Engine::undoRandom()
+{
+    if (historyCount_ == 0)
+    {
+        return false;
+    }
+    replaceSound(history_[--historyCount_]);
+    return true;
 }
 
 // ---------------------------------------------------------------------------

@@ -21,6 +21,7 @@ picoface_add_instrument(
         src/OB_Instrument.cpp
         src/OB_Engine.cpp
         src/OB_Ui.cpp
+        src/OB_Vary.cpp
 
     INCLUDE_DIRS
         include

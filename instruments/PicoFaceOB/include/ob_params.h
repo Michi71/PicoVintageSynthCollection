@@ -80,82 +80,97 @@ enum ObParam : uint8_t {
     OB_PARAM_COUNT
 };
 
+// How "Vary sound" may move a parameter (OB_Vary.cpp). It is a column of the
+// table below rather than a list of its own, so that a new parameter stays one
+// edit. A row that leaves it out is OBV_FIXED.
+enum ObVaryKind : uint8_t {
+    OBV_FIXED = 0,  // never moves
+    OBV_SLIDE,      // moves by up to +-amount % of the travel
+    OBV_SCALE,      // its distance from neutral grows or shrinks by up to
+                    // amount %, so what is off stays off: for everything that
+                    // turns a note into an effect once it is no longer zero
+    OBV_PICK,       // switch or selector: amount % chance of a new position
+    OBV_INTERVAL    // amount % chance of a step by a fourth, fifth or octave
+};
+
 struct ObParamDesc {
     const char* name;   // <= 10 chars, the 128 px display is not wide
     float       def;    // power-on default, 0..1
     uint8_t     cc;     // MIDI CC for send and receive, 0xFF = none
     uint8_t     steps;  // 0 = continuous, otherwise the number of discrete positions
+    ObVaryKind  vary;   // what a variation does with it
+    uint8_t     amount; // percent at full depth, see ObVaryKind
 };
 
 // CC assignment follows the house rules from ARCHITECTURE.md section 6a:
 // standard controllers where they genuinely fit (71 resonance, 72 release,
 // 73 attack, 74 cutoff), the GM effect block for modulation, the rest out of
 // the undefined ranges (85-90, 102-119 and 20-31 for the preset-import
-// parameters). CC 7, 64 and 120/121/123 stay free.
+// parameters). CC 31 is "Vary sound" (OB_Ui::randomCc). CC 7, 64 and 120/121/123 stay free.
 inline const ObParamDesc obParams[OB_PARAM_COUNT] = {
-    {"Osc1 Mix",  0.80f, 102, 0},
-    {"Osc2 Mix",  0.00f, 103, 0},
-    {"Detune",    0.10f, 104, 0},
-    {"Osc1 Saw",  1.00f, 105, 2},
-    {"Osc1 Puls", 0.00f, 106, 2},
-    {"Osc2 Saw",  1.00f, 107, 2},
-    {"Osc2 Puls", 0.00f, 108, 2},
-    {"PulseWid",  0.50f,  70, 0},
-    {"PW Ofs2",   0.00f,  24, 0},
-    {"Sync",      0.00f, 109, 2},
-    {"Crossmod",  0.00f, 110, 0},
-    {"Noise",     0.00f, 111, 0},
-    {"NoiseCol",  0.00f,  25, 3},
-    {"RingMod",   0.00f, 112, 0},
-    {"Osc1 Semi", 0.50f,  84, 0},
-    {"Osc2 Semi", 0.50f, 113, 0},
-    {"Bright",    1.00f,  75, 0},
+    {"Osc1 Mix",  0.80f, 102, 0, OBV_SLIDE,    30},
+    {"Osc2 Mix",  0.00f, 103, 0, OBV_SLIDE,    40},
+    {"Detune",    0.10f, 104, 0, OBV_SLIDE,    30},
+    {"Osc1 Saw",  1.00f, 105, 2, OBV_PICK,     30},
+    {"Osc1 Puls", 0.00f, 106, 2, OBV_PICK,     30},
+    {"Osc2 Saw",  1.00f, 107, 2, OBV_PICK,     30},
+    {"Osc2 Puls", 0.00f, 108, 2, OBV_PICK,     30},
+    {"PulseWid",  0.50f,  70, 0, OBV_SLIDE,    50},
+    {"PW Ofs2",   0.00f,  24, 0, OBV_SLIDE,    30},
+    {"Sync",      0.00f, 109, 2, OBV_PICK,     15},
+    {"Crossmod",  0.00f, 110, 0, OBV_SCALE,    70},
+    {"Noise",     0.00f, 111, 0, OBV_SCALE,    70},
+    {"NoiseCol",  0.00f,  25, 3, OBV_PICK,     30},
+    {"RingMod",   0.00f, 112, 0, OBV_SCALE,    70},
+    {"Osc1 Semi", 0.50f,  84, 0, OBV_FIXED,     0},
+    {"Osc2 Semi", 0.50f, 113, 0, OBV_INTERVAL, 35},
+    {"Bright",    1.00f,  75, 0, OBV_SLIDE,    30},
 
-    {"Cutoff",    1.00f,  74, 0},
-    {"Resonance", 0.00f,  71, 0},
+    {"Cutoff",    1.00f,  74, 0, OBV_SLIDE,    30},
+    {"Resonance", 0.00f,  71, 0, OBV_SLIDE,    40},
     // 2 pole at power-on: the OB-X voice card has only the discrete 2 pole
     // state variable filter; the 4 pole mode is the OB-Xa/OB-8 side of OB-Xf.
-    {"4 Pole",    0.00f, 114, 2},
-    {"Env Amt",   0.50f, 115, 0},
-    {"Keytrack",  0.00f, 116, 0},
-    {"Multimode", 0.00f, 117, 0},
-    {"Push",      0.00f, 118, 2},
-    {"BP Blend",  0.00f,  29, 2},
-    {"Xpander",   0.00f,  27, 2},
-    {"XpandMode", 0.00f,  28, 15},
+    {"4 Pole",    0.00f, 114, 2, OBV_PICK,     25},
+    {"Env Amt",   0.50f, 115, 0, OBV_SLIDE,    20},
+    {"Keytrack",  0.00f, 116, 0, OBV_SLIDE,    50},
+    {"Multimode", 0.00f, 117, 0, OBV_SLIDE,    30},
+    {"Push",      0.00f, 118, 2, OBV_PICK,     25},
+    {"BP Blend",  0.00f,  29, 2, OBV_PICK,     15},
+    {"Xpander",   0.00f,  27, 2, OBV_PICK,     10},
+    {"XpandMode", 0.00f,  28, 15, OBV_PICK,     30},
 
-    {"F Attack",  0.00f,  76, 0},
-    {"F Decay",   0.30f,  77, 0},
-    {"F Sustain", 0.00f,  78, 0},
-    {"F Release", 0.20f,  79, 0},
-    {"Env Pitch", 0.50f,  20, 0},
-    {"EnvP Both", 1.00f,  21, 2},
-    {"Env PW",    0.50f,  22, 0},
-    {"EnvPW Both",1.00f,  23, 2},
+    {"F Attack",  0.00f,  76, 0, OBV_SLIDE,    25},
+    {"F Decay",   0.30f,  77, 0, OBV_SLIDE,    30},
+    {"F Sustain", 0.00f,  78, 0, OBV_SLIDE,    40},
+    {"F Release", 0.20f,  79, 0, OBV_SLIDE,    25},
+    {"Env Pitch", 0.50f,  20, 0, OBV_SCALE,    50},
+    {"EnvP Both", 1.00f,  21, 2, OBV_FIXED,     0},
+    {"Env PW",    0.50f,  22, 0, OBV_SLIDE,    20},
+    {"EnvPW Both",1.00f,  23, 2, OBV_PICK,     25},
 
-    {"A Attack",  0.00f,  73, 0},
-    {"A Decay",   0.30f,  80, 0},
-    {"A Sustain", 1.00f,  81, 0},
-    {"A Release", 0.20f,  72, 0},
+    {"A Attack",  0.00f,  73, 0, OBV_SLIDE,    20},
+    {"A Decay",   0.30f,  80, 0, OBV_SLIDE,    30},
+    {"A Sustain", 1.00f,  81, 0, OBV_SLIDE,    40},
+    {"A Release", 0.20f,  72, 0, OBV_SLIDE,    25},
 
     // 0.38 on the upstream logsc(0, 250, 3775) curve is ~1.5 Hz, the same
     // power-on rate the previous 0.30 gave on the old 0.01..50 Hz curve.
-    {"LFO Rate",  0.38f,  92, 0},
-    {"LFO Wave",  0.00f,  93, 5},
-    {"LFO Pitch", 0.00f,  94, 0},
-    {"LFO PW",    0.00f,  95, 0},
-    {"LFO Cutof", 0.00f, 119, 0},
-    {"LFO Vol",   0.00f,  26, 0},
+    {"LFO Rate",  0.38f,  92, 0, OBV_SLIDE,    25},
+    {"LFO Wave",  0.00f,  93, 5, OBV_PICK,     35},
+    {"LFO Pitch", 0.00f,  94, 0, OBV_SCALE,    60},
+    {"LFO PW",    0.00f,  95, 0, OBV_SLIDE,    40},
+    {"LFO Cutof", 0.00f, 119, 0, OBV_SLIDE,    35},
+    {"LFO Vol",   0.00f,  26, 0, OBV_SCALE,    70},
 
-    {"Portamnto", 0.00f,   5, 0},
-    {"Slop",      0.20f,  86, 0},
-    {"Volume",    0.80f,  87, 0},
+    {"Portamnto", 0.00f,   5, 0, OBV_SCALE,    50},
+    {"Slop",      0.20f,  86, 0, OBV_SLIDE,    20},
+    {"Volume",    0.80f,  87, 0, OBV_FIXED,     0},
 
     // The bend assembly's Narrow/Broad switch: 2 or 12 semitones, the two
     // calibration points in the OB-X service manual (0.167 V / 1.000 V).
     // Like the hardware switch it is a performance control - applyPreset()
     // leaves it alone.
-    {"BendRange", 0.00f,  85, 2},
+    {"BendRange", 0.00f,  85, 2, OBV_FIXED,     0},
 };
 
 #endif // OB_PARAMS_H
